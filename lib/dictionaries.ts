@@ -495,7 +495,8 @@ export const dictionaries = {
       openPrices: "Open price list",
       pricesUpload: "Upload the price list",
       pricesUploadHint:
-        "Choose the Excel file in the usual format (code, English name, price, Arabic name, with a row for each section). It replaces the whole current list.",
+        "Choose an Excel file in the usual format (code, English name, price, Arabic name, with a row for each section) — download the template below to edit the current list — or the services list exported from the clinic system as it is. It replaces the whole current list.",
+      pricesTemplate: "Download Excel template",
       pricesUploadButton: "Upload and replace",
       pricesUploadConfirm: "Replace the whole current price list with this file?",
       pricesImported: "Price list updated. Services:",
@@ -1148,7 +1149,8 @@ export const dictionaries = {
       openPrices: "فتح قائمة الأسعار",
       pricesUpload: "رفع قائمة الأسعار",
       pricesUploadHint:
-        "اختر ملف Excel بنفس الشكل المعتاد (الكود، الاسم بالإنجليزي، السعر، الاسم بالعربي، مع صف لكل قسم). يستبدل القائمة الحالية كاملة.",
+        "اختر ملف Excel بنفس الشكل المعتاد (الكود، الاسم بالإنجليزي، السعر، الاسم بالعربي، مع صف لكل قسم) — حمّل النموذج بالأسفل لتعديل القائمة الحالية والإضافة عليها — أو قائمة الخدمات المصدّرة من نظام العيادة كما هي. يستبدل القائمة الحالية كاملة.",
+      pricesTemplate: "تحميل نموذج Excel",
       pricesUploadButton: "رفع واستبدال",
       pricesUploadConfirm: "استبدال قائمة الأسعار الحالية كاملة بهذا الملف؟",
       pricesImported: "تم تحديث قائمة الأسعار. عدد الخدمات:",

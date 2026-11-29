@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { ExternalLink, FileSpreadsheet, Link2 } from "lucide-react";
+import { Download, ExternalLink, FileSpreadsheet, Link2 } from "lucide-react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { getDictionary } from "@/lib/dictionaries";
 import { getSettings } from "@/lib/db";
@@ -109,6 +109,11 @@ export default async function AdminPricesPage({
               className="btn-primary"
             />
           </form>
+          {/* The current list (or an example) in the same layout: edit, add rows, upload again. */}
+          <a href={`/api/admin/prices/template?locale=${locale}`} download className="btn-outline mt-3 inline-flex">
+            <Download className="h-4 w-4" />
+            {dict.admin.pricesTemplate}
+          </a>
         </section>
       </div>
 
