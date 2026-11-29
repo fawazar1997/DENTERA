@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { bulkIn, changeEsign, contactSignaturePath, findBulk, findSigner, imagePath, readEsign, signerIn, MAX_ESIGN_IMAGE_BYTES, type EsignDocument } from "./esign";
 import { finalizeEsignDocument, settlePackage } from "./esignFinalize";
 import { putPrivateFile, readPrivateFile } from "./privateBlob";
+import { cleanSignature } from "./signatureImage";
 
 // The signing page's actions, by the signer's private link. Each checks
 // that it's this signer's turn on this copy, both before saving the
@@ -24,6 +25,28 @@ function pngBytes(dataUrl: unknown): Uint8Array | null {
   const bytes = Buffer.from(match[1], "base64");
   const png = bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
   return png && bytes.length <= MAX_ESIGN_IMAGE_BYTES ? new Uint8Array(bytes) : null;
+}
+
+/**
+ * A signer's own saved signature image (a PNG with no background, or a picture of it on paper),
+ * cleaned for signing: the background made transparent, trimmed and sized. Returned for the page to
+ * preview and then sign with (nothing is stored here). Only for a link that can sign now: the
+ * signer's turn on a single copy, or a sign-all link with copies waiting.
+ */
+export async function prepareSignatureUploadAction(form: FormData): Promise<{ ok: true; png: string } | { ok: false; error: "turn" | "upload" }> {
+  const token = String(form.get("token") ?? "");
+  const all = form.get("all") === "1";
+  if (all) {
+    const ctx = await findBulk(token);
+    if (!ctx || ctx.pkg.status !== "active") return { ok: false, error: "turn" };
+  } else if (!isTurn(await findSigner(token))) {
+    return { ok: false, error: "turn" };
+  }
+  const file = form.get("image");
+  if (!(file instanceof File) || !file.size || file.size > 5 * 1024 * 1024 || !/^image\/(png|jpeg|webp)$/.test(file.type)) return { ok: false, error: "upload" };
+  const png = await cleanSignature(Buffer.from(await file.arrayBuffer()));
+  if (!png) return { ok: false, error: "upload" };
+  return { ok: true, png: `data:image/png;base64,${Buffer.from(png).toString("base64")}` };
 }
 
 type Turn = NonNullable<Awaited<ReturnType<typeof findSigner>>>;
