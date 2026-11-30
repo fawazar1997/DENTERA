@@ -546,6 +546,78 @@
       ],
       "$comment": "Being set up: discover only (enabled false, so scheduled runs skip it). Logs column titles and counts, never patient data.",
       "timeout": 60000
+    },
+    {
+      "name": "doctors-income",
+      "strict": true,
+      "$comment": "Doctors' commissions (being set up: discover only). The month's PatientNet and TaxAmount per doctor; the robot will send totals per doctor only, never invoice rows or patients.",
+      "menu": [
+        "Reports",
+        "Financial Reports",
+        "Doctors Income Report"
+      ],
+      "enabled": false,
+      "range": "month",
+      "look": [
+        {
+          "clickText": "Filters"
+        },
+        {
+          "wait": 1500
+        }
+      ],
+      "steps": [
+        {
+          "clickText": "Filters"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "fill": "#fromDate-txt",
+          "value": "{from}"
+        },
+        {
+          "fill": "#toDate-txt",
+          "value": "{to}"
+        },
+        {
+          "clickText": "Apply Filters (Excel)"
+        },
+        {
+          "wait": 8000
+        }
+      ],
+      "export": "Apply Filters (Excel)",
+      "alternatives": [
+        {
+          "steps": [
+            {
+              "clickText": "Filters"
+            },
+            {
+              "wait": 1500
+            },
+            {
+              "fill": "#fromDate-txt",
+              "value": "{from}"
+            },
+            {
+              "fill": "#toDate-txt",
+              "value": "{to}"
+            },
+            {
+              "clickText": "Apply Filters"
+            },
+            {
+              "wait": 8000
+            }
+          ],
+          "export": "Excel"
+        }
+      ],
+      "valuesOf": [],
+      "timeout": 90000
     }
   ],
   "accounting": {
@@ -798,9 +870,50 @@
           }
         ],
         "export": "Excel"
+      },
+      {
+        "name": "released-items",
+        "$comment": "Doctors' commissions (being set up: discover only, no kind so scheduled runs skip it). Materials released per doctor in the month (Total).",
+        "url": "/accounting/ItemRequestRelease_Report/Index",
+        "range": "month",
+        "look": [
+          {
+            "clickText": "Filters"
+          },
+          {
+            "wait": 1500
+          }
+        ],
+        "steps": [
+          {
+            "clickText": "Filters"
+          },
+          {
+            "wait": 1500
+          },
+          {
+            "fill": "#fromDate-txt",
+            "value": "{from}"
+          },
+          {
+            "fill": "#toDate-txt",
+            "value": "{to}"
+          },
+          {
+            "clickText": "Run Report"
+          },
+          {
+            "wait": 10000
+          }
+        ],
+        "export": "Excel"
       }
     ],
     "explore": [],
     "dateFormat": "dd/MM/yyyy"
-  }
+  },
+  "discoverOnly": [
+    "doctors-income",
+    "released-items"
+  ]
 }

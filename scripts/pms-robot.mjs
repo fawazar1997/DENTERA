@@ -501,7 +501,7 @@ async function toCsv(file, rep = {}) {
  * No, Date…): short, words only, from a fixed list. Anything else (customer,
  * supplier or account names, amounts) is never printed for accounting.
  */
-const TITLE_WORDS = /^(account|accounts|no\.?|number|name|code|id|level|opening|closing|final|balance|balances|transactions|movement|debit|credit|total|totals|date|reference|ref\.?|description|notes|source|status|module|branch|type|nature|parent|month|amount|journal|entry|#|year|specific|payment|method|transaction|count|section|customer|supplier|group|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|مدين|دائن|رصيد|الرصيد|حساب|الحساب|رقم|اسم|تاريخ|التاريخ|البيان|المبلغ|افتتاحي|الافتتاحي|ختامي|الختامي|الحركة|إجمالي|الإجمالي|الفرع|الحالة|القيد|patient|patients|file|appointment|appointments|doctor|doctors|clinic|clinics|chair|chairs|time|start|end|from|to|duration|minutes|mins|hours|visit|visits|new|old|service|services|offer|offers|discount|discounts|gross|net|invoice|invoices|cancel|cancelled|canceled|cancellation|deleted|delete|by|reason|created|booked|booking|attended|attendance|show|never|day|days|schedule|shift|room|user|specialty|speciality|procedure|price|qty|quantity|vat|paid|remaining|category|statistics|percentage|%|morning|evening|period|first|last|arrival|arrived|check|in|out|confirmed|pending|value|before|after|on|of|the|at|and|per|average|avg|rate|working|work|available|occupied|slot|slots|full|mobile|phone|national|nationality|seq|company|sub|desc|sold|age|gender|email|notes|reservation|way|total|grand|single|on|app|leave|technician|added|contacted|contact|actions|actions|old|returning|returned|count|counts|visit|statuses|percent|ratio|clinic|branch|area|resident|city|is|changed|change|modified|updated|update|waiting|inside|wait|left|came|status|arrival|departure|confirm|confirmation|cancelled|canceled|deleted|reschedule|rescheduled|postponed|reminder|sms|whatsapp|insurance|cash|special|case|type|no|show|doctor|room|chair)$/i;
+const TITLE_WORDS = /^(account|accounts|no\.?|number|name|code|id|level|opening|closing|final|balance|balances|transactions|movement|debit|credit|total|totals|date|reference|ref\.?|description|notes|source|status|module|branch|type|nature|parent|month|amount|journal|entry|#|year|specific|payment|method|transaction|count|section|customer|supplier|group|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|مدين|دائن|رصيد|الرصيد|حساب|الحساب|رقم|اسم|تاريخ|التاريخ|البيان|المبلغ|افتتاحي|الافتتاحي|ختامي|الختامي|الحركة|إجمالي|الإجمالي|الفرع|الحالة|القيد|patient|patients|file|appointment|appointments|doctor|doctors|clinic|clinics|chair|chairs|time|start|end|from|to|duration|minutes|mins|hours|visit|visits|new|old|service|services|offer|offers|discount|discounts|gross|net|invoice|invoices|cancel|cancelled|canceled|cancellation|deleted|delete|by|reason|created|booked|booking|attended|attendance|show|never|day|days|schedule|shift|room|user|specialty|speciality|procedure|price|qty|quantity|vat|paid|remaining|category|statistics|percentage|%|morning|evening|period|first|last|arrival|arrived|check|in|out|confirmed|pending|value|before|after|on|of|the|at|and|per|average|avg|rate|working|work|available|occupied|slot|slots|full|mobile|phone|national|nationality|seq|company|sub|desc|sold|age|gender|email|notes|reservation|way|total|grand|single|on|app|leave|technician|added|contacted|contact|actions|actions|old|returning|returned|count|counts|visit|statuses|percent|ratio|clinic|branch|area|resident|city|is|changed|change|modified|updated|update|waiting|inside|wait|left|came|status|arrival|departure|confirm|confirmation|cancelled|canceled|deleted|reschedule|rescheduled|postponed|reminder|sms|whatsapp|insurance|cash|special|case|type|no|show|doctor|room|chair|tax|item|items|release|released|request|requests|warehouse|store|unit|cost|return|returns|returned|lab|labs|material|materials|income|share|collection|collected|received|consumed|issued|qty)$/i;
 const isTitle = (cell) => {
   // «PatientFileNo» reads as «Patient File No» (column names written as one word).
   const words = String(cell ?? "")
@@ -631,7 +631,7 @@ async function discover() {
     await describe(page, "after login", true);
     // The report links of the menus (names and page paths only; never a link to a patient).
     await listLinks(page, "PMS — report links", false, /report|appointment|patient|clinic|visit|offer|schedule|sales|statistic|never show|setting|setup|management|working|shift|hours|room|chair/i);
-    // «discoverOnly» in the config: only those reports, and no accounting pages (a short run).
+    // «discoverOnly» in the config: only those reports (PMS and accounting), no menu tours (a short run).
     const only = Array.isArray(config.discoverOnly) && config.discoverOnly.length ? config.discoverOnly : null;
     for (const rep of config.reports ?? []) {
       if (only && !only.includes(rep.name)) continue;
@@ -675,6 +675,7 @@ async function discover() {
       await closeOthers(page);
     }
     if (!only) await discoverAccounting(browser);
+    else if ((config.accounting?.reports ?? []).some((r) => only.includes(r.name))) await discoverAccounting(browser, only);
   } finally {
     await browser.close();
   }
@@ -684,7 +685,7 @@ async function discover() {
  * Microchips Accounting (its own address and account): signs in and shows
  * its menu and each configured report's page, like the PMS reports.
  */
-async function discoverAccounting(browser) {
+async function discoverAccounting(browser, only = null) {
   const acct = config.accounting;
   if (!acct?.login?.url) return log("accounting: skipped (no address in the config yet)");
   if (!process.env.ACCT_USER || !process.env.ACCT_PASSWORD) return log("accounting: skipped (ACCT_USER / ACCT_PASSWORD secrets not set yet)");
@@ -697,6 +698,10 @@ async function discoverAccounting(browser) {
     log("accounting login", false);
     await describe(page, "accounting — sign-in page");
     process.exitCode = 1;
+    return;
+  }
+  if (only) {
+    for (const rep of (acct.reports ?? []).filter((r) => only.includes(r.name))) await discoverAcctReport(page, acct, rep);
     return;
   }
   await describe(page, "accounting — after login", true);
@@ -713,7 +718,11 @@ async function discoverAccounting(browser) {
       log(`accounting menu ${top} (${safe(error?.message, 200)})`, false);
     }
   }
-  for (const rep of acct.reports ?? []) {
+  for (const rep of acct.reports ?? []) await discoverAcctReport(page, acct, rep);
+}
+
+/** Discover: one accounting report's page (its filters window, and a probe export when one is set). */
+async function discoverAcctReport(page, acct, rep) {
     try {
       await ensureSignedIn(page, "acct");
       if (rep.url) await page.goto(new URL(rep.url, acct.login.url).href, { waitUntil: "networkidle" });
@@ -748,8 +757,7 @@ async function discoverAccounting(browser) {
       log(`open ${rep.name} (${safe(error?.message, 200)})`, false);
       await describe(latest(page), `accounting — ${rep.name} — where it stopped`);
     }
-    await closeOthers(page);
-  }
+  await closeOthers(page);
 }
 
 const NET = [];
