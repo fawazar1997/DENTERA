@@ -27,6 +27,8 @@ export default function robots(): MetadataRoute.Robots {
         "/en/finance/",
         "/doctor-days/",
         "/en/doctor-days/",
+        "/doctor/",
+        "/en/doctor/",
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,

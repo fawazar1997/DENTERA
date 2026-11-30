@@ -134,3 +134,23 @@ export function readSpreadsheet(file: Uint8Array, fileName: string): string[][] 
   }
   return parseCsv(new TextDecoder("utf-8").decode(file));
 }
+
+/** An HTML table (what some systems save as «.xls»): every row's cells as text, tags removed. */
+export function readHtmlTable(html: string): string[][] {
+  const text = (cell: string) =>
+    decodeXml(cell.replace(/<br\s*\/?>/gi, " ").replace(/&nbsp;/gi, " "))
+      .replace(/\s+/g, " ")
+      .trim();
+  return [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)(?=<tr\b|<\/table>|$)/gi)].map((row) =>
+    [...row[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)(?=<t[dh]\b|<\/tr>|$)/gi)].map((c) => text(c[1].replace(/<\/t[dh]>[\s\S]*$/i, "")))
+  );
+}
+
+/** Any uploaded table: .xlsx, an HTML table saved as .xls, or CSV. Throws "xls" for an old binary .xls. */
+export function readAnyTable(file: Uint8Array): string[][] {
+  if (file[0] === 0x50 && file[1] === 0x4b) return readSpreadsheet(file, "x.xlsx");
+  if (file[0] === 0xd0 && file[1] === 0xcf) throw new Error("xls");
+  const text = new TextDecoder("utf-8").decode(file).replace(/^﻿/, "");
+  if (/^\s*</.test(text) && /<table\b/i.test(text)) return readHtmlTable(text);
+  return parseCsv(text);
+}

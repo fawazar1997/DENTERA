@@ -24,8 +24,8 @@ const MARKETING_SECTIONS = [
 /** Human resources: staff documents, e-signature and hiring (all of each). */
 const HR_SECTIONS = ["", "/documents", "/esign", "/careers"];
 
-/** Finance: the financial performance dashboard only. */
-const FINANCE_SECTIONS = ["", "/finance", "/operations"];
+/** Finance: the financial and operating dashboards, and the doctors' commissions. */
+const FINANCE_SECTIONS = ["", "/finance", "/operations", "/commissions"];
 
 export function canUseSection(user: AdminUser | null, section: string): boolean {
   if (user === "admin") return true;

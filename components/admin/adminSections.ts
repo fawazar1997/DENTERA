@@ -14,6 +14,7 @@ import { Activity,
   LayoutTemplate,
   MapPin,
   PenLine,
+  Percent,
   Share2,
   ShieldCheck,
   Stethoscope,
@@ -76,6 +77,7 @@ export const ADMIN_SECTION_GROUPS: AdminSectionGroup[] = [
     sections: [
       { path: "/finance", label: "finance", hint: "hintFinance", icon: LineChart },
       { path: "/operations", label: "operations", hint: "hintOperations", icon: Activity },
+      { path: "/commissions", label: "commissions", hint: "hintCommissions", icon: Percent },
     ],
   },
   {
