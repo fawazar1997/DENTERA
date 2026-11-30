@@ -15,3 +15,8 @@ export const loadDashboard = unstable_cache(loadDashboardFresh, ["finance-view",
 export const loadPnl = unstable_cache(loadPnlFresh, ["finance-view", "pnl"], options);
 export const loadAcctTab = unstable_cache(loadAcctTabFresh, ["finance-view", "acct-tab"], options);
 export const loadOps = unstable_cache(loadOpsFresh, ["finance-view", "ops"], options);
+export const loadCommissionsView = unstable_cache(
+  async (month: string, branch: "all" | "abha" | "khamis") => (await import("./commissionView")).loadCommissionsView(month, branch),
+  ["finance-view", "commissions"],
+  options
+);

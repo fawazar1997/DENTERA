@@ -135,15 +135,21 @@ export function readSpreadsheet(file: Uint8Array, fileName: string): string[][] 
   return parseCsv(new TextDecoder("utf-8").decode(file));
 }
 
-/** An HTML table (what some systems save as «.xls»): every row's cells as text, tags removed. */
+/**
+ * An HTML table (what some systems save as «.xls»): every row's cells as text, tags removed.
+ * Rows are split at «</tr>», since some exports never open them with «<tr>».
+ */
 export function readHtmlTable(html: string): string[][] {
   const text = (cell: string) =>
     decodeXml(cell.replace(/<br\s*\/?>/gi, " ").replace(/&nbsp;/gi, " "))
       .replace(/\s+/g, " ")
       .trim();
-  return [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)(?=<tr\b|<\/table>|$)/gi)].map((row) =>
-    [...row[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)(?=<t[dh]\b|<\/tr>|$)/gi)].map((c) => text(c[1].replace(/<\/t[dh]>[\s\S]*$/i, "")))
-  );
+  const rows: string[][] = [];
+  for (const chunk of html.split(/<\/tr\s*>/i)) {
+    const cells = [...chunk.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)(?:<\/t[dh]\s*>|(?=<t[dh]\b)|$)/gi)].map((c) => text(c[1]));
+    if (cells.length) rows.push(cells);
+  }
+  return rows;
 }
 
 /** Any uploaded table: .xlsx, an HTML table saved as .xls, or CSV. Throws "xls" for an old binary .xls. */

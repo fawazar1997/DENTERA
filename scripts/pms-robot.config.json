@@ -550,13 +550,13 @@
     {
       "name": "doctors-income",
       "strict": true,
-      "$comment": "Doctors' commissions (being set up: discover only). The month's PatientNet and TaxAmount per doctor; the robot will send totals per doctor only, never invoice rows or patients.",
+      "$comment": "Doctors' commissions: the month's PatientNet and TaxAmount added up per doctor in the robot; only those totals are sent (never invoice rows or patients).",
       "menu": [
         "Reports",
         "Financial Reports",
         "Doctors Income Report"
       ],
-      "enabled": false,
+      "enabled": true,
       "range": "month",
       "steps": [
         {
@@ -586,7 +586,8 @@
           "export": "Excel (Big Table)"
         }
       ],
-      "timeout": 90000
+      "timeout": 90000,
+      "kind": "commission-income"
     }
   ],
   "accounting": {
@@ -842,7 +843,7 @@
       },
       {
         "name": "released-items",
-        "$comment": "Doctors' commissions (being set up: discover only, no kind so scheduled runs skip it). Materials released per doctor in the month (Total).",
+        "$comment": "Doctors' commissions: the month's materials, the line Total added up per doctor in the robot; only those totals are sent.",
         "url": "/accounting/ItemRequestRelease_Report/Index",
         "range": "month",
         "steps": [
@@ -889,10 +890,7 @@
             "export": "Download As Excel"
           }
         ],
-        "valuesOf": [
-          "Status",
-          "Group"
-        ]
+        "kind": "commission-materials"
       }
     ],
     "explore": [],

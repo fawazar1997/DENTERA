@@ -435,26 +435,7 @@ function PatientsBody({ d, t, pct, M, monthName, branchName }: { d: OpsData; t: 
           ))}
         </Table>
       </Card>
-      {d.patients.byDoctor && (
-        <Card title={t.patients.byDoctor} icon={Stethoscope}>
-          <div className="max-h-[480px] overflow-auto">
-            <Table head={t.patients.doctorHead}>
-              {d.patients.byDoctor.map((r) => (
-                <tr key={r.doctor}>
-                  <Td>{r.doctor}</Td>
-                  <Td num>{r.newPatients}</Td>
-                  <Td num>{r.returning}</Td>
-                  <Td num>{pct(r.newPct)}</Td>
-                  <Td num>
-                    <M v={r.revenue} />
-                  </Td>
-                  <Td num>{r.avg === null ? "—" : <M v={r.avg} />}</Td>
-                </tr>
-              ))}
-            </Table>
-          </div>
-        </Card>
-      )}
+      <PatientsDoctorCard d={d} t={t} pct={pct} M={M} />
     </>
   );
 }
@@ -499,24 +480,7 @@ function ProductivityBody({ d, t, M, monthName, branchName }: { d: OpsData; t: T
         <p className="mt-3 text-xs text-ink-500">{t.prod.occupancy}</p>
         <Columns title={t.prod.trend} points={d.productivity.trend.map((x) => ({ label: monthName(x.month), value: x.perDay }))} fmt={(v) => (v === null ? "—" : Math.round(v).toLocaleString("en-US"))} />
       </Card>
-      {d.productivity.byDoctor && (
-        <Card title={t.prod.byDoctor} icon={Stethoscope}>
-          <div className="max-h-[480px] overflow-auto">
-            <Table head={t.prod.doctorHead}>
-              {d.productivity.byDoctor.map((r) => (
-                <tr key={r.doctor}>
-                  <Td>{r.doctor}</Td>
-                  <Td num>
-                    <M v={r.net} />
-                  </Td>
-                  <Td num>{r.days}</Td>
-                  <Td num>{money(r.perDay)}</Td>
-                </tr>
-              ))}
-            </Table>
-          </div>
-        </Card>
-      )}
+      <ProductivityDoctorCard d={d} t={t} M={M} />
     </>
   );
 }
@@ -575,13 +539,7 @@ function ApptBody({ d, t, pct, monthName, branchName }: { d: OpsData; t: T; pct:
           />
         </Card>
       </div>
-      {a.byDoctor && (
-        <Card title={t.appt.byDoctor} icon={Stethoscope}>
-          <div className="max-h-[480px] overflow-auto">
-            <Table head={t.appt.rateHead(t.appt.byDoctor)}>{a.byDoctor.map((r) => rateRow(r.name, r))}</Table>
-          </div>
-        </Card>
-      )}
+      <ApptDoctorCard d={d} t={t} pct={pct} />
       <Card title={t.appt.statuses} icon={Info}>
         <Table head={t.appt.statusHead}>
           {a.statusWords.map((w) => (
@@ -687,58 +645,174 @@ function DiscountsBody({ d, t, M, pct, monthName, branchName }: { d: OpsData; t:
           </div>
         </Card>
       </div>
-      {x.byDoctor && (
-        <Card title={t.disc.byDoctor} icon={Stethoscope}>
-          <div className="max-h-[480px] overflow-auto">
-            <Table head={["", t.disc.gross, t.disc.discount, t.disc.pct]}>
-              {x.byDoctor.map((r) => (
-                <tr key={r.key}>
-                  <Td>{r.key}</Td>
-                  <Td num>
-                    <M v={r.gross} />
-                  </Td>
-                  <Td num>
-                    <M v={r.discount} />
-                  </Td>
-                  <Td num>
-                    <span className={over(r.pct) ? "font-bold text-red-800" : ""}>{pct(r.pct)}</span>
-                  </Td>
-                </tr>
-              ))}
-            </Table>
-          </div>
-        </Card>
-      )}
-      {x.top && (
-        <Card title={t.disc.top} icon={BadgePercent}>
-          <div className="overflow-x-auto">
-            <Table head={t.disc.topHead}>
-              {x.top.map((r) => (
-                <tr key={`${r.branch}-${r.inv}`}>
-                  <Td>
-                    <span dir="ltr" className="font-mono text-xs">
-                      {r.inv}
-                    </span>
-                  </Td>
-                  <Td>{day(r.date)}</Td>
-                  <Td>{branchName(r.branch)}</Td>
-                  <Td>{r.doctor}</Td>
-                  <Td wrap>{r.service || "—"}</Td>
-                  <Td num>
-                    <M v={r.discount} />
-                  </Td>
-                  <Td num>{pct(r.pct)}</Td>
-                </tr>
-              ))}
-            </Table>
-          </div>
-        </Card>
-      )}
+      <DiscountsDoctorCard d={d} t={t} pct={pct} M={M} />
+      <TopDiscountsCard d={d} t={t} pct={pct} M={M} branchName={branchName} />
     </>
   );
 }
 
 /** Monthly columns (one series; the title names it). A muted column: incomplete history. */
+// --- Per-doctor cards (in their tab, or together in the «الأطباء» tab of the share links) ---
+
+type Pct = (v: number | null) => string;
+
+function PatientsDoctorCard({ d, t, pct, M }: { d: OpsData; t: T; pct: Pct; M: MFn }) {
+  if (!d.patients.byDoctor) return null;
+  return (
+      <Card title={t.patients.byDoctor} icon={Stethoscope}>
+        <div className="max-h-[480px] overflow-auto">
+          <Table head={t.patients.doctorHead}>
+            {d.patients.byDoctor.map((r) => (
+              <tr key={r.doctor}>
+                <Td>{r.doctor}</Td>
+                <Td num>{r.newPatients}</Td>
+                <Td num>{r.returning}</Td>
+                <Td num>{pct(r.newPct)}</Td>
+                <Td num>
+                  <M v={r.revenue} />
+                </Td>
+                <Td num>{r.avg === null ? "—" : <M v={r.avg} />}</Td>
+              </tr>
+            ))}
+          </Table>
+        </div>
+      </Card>
+  );
+}
+
+function ProductivityDoctorCard({ d, t, M }: { d: OpsData; t: T; M: MFn }) {
+  if (!d.productivity.byDoctor) return null;
+  const money = (v: number | null) => (v === null ? <span className="text-ink-400">{t.na}</span> : <M v={v} />);
+  return (
+      <Card title={t.prod.byDoctor} icon={Stethoscope}>
+        <div className="max-h-[480px] overflow-auto">
+          <Table head={t.prod.doctorHead}>
+            {d.productivity.byDoctor.map((r) => (
+              <tr key={r.doctor}>
+                <Td>{r.doctor}</Td>
+                <Td num>
+                  <M v={r.net} />
+                </Td>
+                <Td num>{r.days}</Td>
+                <Td num>{money(r.perDay)}</Td>
+              </tr>
+            ))}
+          </Table>
+        </div>
+      </Card>
+  );
+}
+
+function ApptDoctorCard({ d, t, pct }: { d: OpsData; t: T; pct: Pct }) {
+  const a = d.appointments;
+  if (!a.has || !a.byDoctor) return null;
+  const rateRow = (name: string, r: (typeof a)["now"]) => (
+    <tr key={name}>
+      <Td>{name}</Td>
+      <Td num>{r.booked}</Td>
+      <Td num>{r.attended}</Td>
+      <Td num>{r.noShow}</Td>
+      <Td num>{r.early + r.late + r.unknownCancel}</Td>
+      <Td num>{pct(r.attendance)}</Td>
+      <Td num>{pct(r.noShowRate)}</Td>
+    </tr>
+  );
+  return (
+      <Card title={t.appt.byDoctor} icon={Stethoscope}>
+        <div className="max-h-[480px] overflow-auto">
+          <Table head={t.appt.rateHead(t.appt.byDoctor)}>{a.byDoctor.map((r) => rateRow(r.name, r))}</Table>
+        </div>
+      </Card>
+  );
+}
+
+function DiscountsDoctorCard({ d, t, pct, M }: { d: OpsData; t: T; pct: Pct; M: MFn }) {
+  const x = d.discounts;
+  if (!x.byDoctor) return null;
+  const over = (p: number | null) => p !== null && p > d.settings.discountThreshold;
+  return (
+      <Card title={t.disc.byDoctor} icon={Stethoscope}>
+        <div className="max-h-[480px] overflow-auto">
+          <Table head={["", t.disc.gross, t.disc.discount, t.disc.pct]}>
+            {x.byDoctor.map((r) => (
+              <tr key={r.key}>
+                <Td>{r.key}</Td>
+                <Td num>
+                  <M v={r.gross} />
+                </Td>
+                <Td num>
+                  <M v={r.discount} />
+                </Td>
+                <Td num>
+                  <span className={over(r.pct) ? "font-bold text-red-800" : ""}>{pct(r.pct)}</span>
+                </Td>
+              </tr>
+            ))}
+          </Table>
+        </div>
+      </Card>
+  );
+}
+
+function TopDiscountsCard({ d, t, pct, M, branchName }: { d: OpsData; t: T; pct: Pct; M: MFn; branchName: (b: string) => string }) {
+  const x = d.discounts;
+  if (!x.top) return null;
+  const day = (iso: string) => iso.split("-").reverse().join("-");
+  return (
+      <Card title={t.disc.top} icon={BadgePercent}>
+        <div className="overflow-x-auto">
+          <Table head={t.disc.topHead}>
+            {x.top.map((r) => (
+              <tr key={`${r.branch}-${r.inv}`}>
+                <Td>
+                  <span dir="ltr" className="font-mono text-xs">
+                    {r.inv}
+                  </span>
+                </Td>
+                <Td>{day(r.date)}</Td>
+                <Td>{branchName(r.branch)}</Td>
+                <Td>{r.doctor}</Td>
+                <Td wrap>{r.service || "—"}</Td>
+                <Td num>
+                  <M v={r.discount} />
+                </Td>
+                <Td num>{pct(r.pct)}</Td>
+              </tr>
+            ))}
+          </Table>
+        </div>
+      </Card>
+  );
+}
+
+/** Every per-doctor card of the operating tabs, together (the share links' «الأطباء» tab). */
+export function OpsDoctorCards({ data, locale }: { data: OpsData; locale: Locale }) {
+  const t = locale === "ar" ? AR : EN;
+  const n0 = (v: number) => {
+    const s = Math.round(Math.abs(v)).toLocaleString(nl(locale));
+    return v < 0 ? `(${s})` : s;
+  };
+  const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${(v * 100).toLocaleString(nl(locale), { maximumFractionDigits: 1 })}%`);
+  const M = ({ v }: { v: number }) => (
+    <span className="inline-flex items-baseline gap-1 tabular-nums">
+      {n0(v)}
+      <RiyalIcon className="h-[0.62em] w-auto self-center opacity-80" />
+    </span>
+  );
+  const branchName = (b: string) => t.branches[b] ?? b;
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
+      <PatientsDoctorCard d={data} t={t} pct={pct} M={M} />
+      <ProductivityDoctorCard d={data} t={t} M={M} />
+      <ApptDoctorCard d={data} t={t} pct={pct} />
+      <DiscountsDoctorCard d={data} t={t} pct={pct} M={M} />
+      <div className="min-w-0 xl:col-span-2">
+        <TopDiscountsCard d={data} t={t} pct={pct} M={M} branchName={branchName} />
+      </div>
+    </div>
+  );
+}
+
 function Columns({ title, points, fmt }: { title: string; points: { label: string; value: number | null; muted?: boolean }[]; fmt: (v: number | null) => string }) {
   const values = points.map((p) => p.value ?? 0);
   const max = Math.max(...values, 0) || 1;

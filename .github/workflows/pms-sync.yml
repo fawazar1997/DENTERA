@@ -23,10 +23,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "yesterday, today, refresh (the site's «تحديث الآن»: PMS yesterday + today, statements, this month's trial balances), month, backfill, discover, accounting (recent months), accounting-backfill (from 1 January) or accounting-2025 (last year's trial balances)"
+        description: "yesterday, today, refresh (the site's «تحديث الآن»: PMS yesterday + today, statements, this month's trial balances), month, backfill, discover, accounting (recent months), accounting-backfill (from 1 January), accounting-2025 (last year's trial balances) or commissions (the doctors' commission reports only)"
         default: yesterday
         type: choice
-        options: [yesterday, today, refresh, month, backfill, appointments, discover, accounting, accounting-backfill, accounting-2025]
+        options: [yesterday, today, refresh, month, backfill, appointments, commissions, discover, accounting, accounting-backfill, accounting-2025]
       months:
         description: "Backfill: how many past months"
         default: "13"

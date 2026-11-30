@@ -107,6 +107,80 @@ function apptRanges() {
 }
 
 /** The date ranges to export: one per month (keeps each file small). */
+/**
+ * The months of the doctors' commissions: this month so far (from the 1st to yesterday) and, in the
+ * first 10 days of a month, the whole month before (the site keeps an approved month as it is).
+ * A backfill takes every month of this year.
+ */
+function commMonths() {
+  const y = addDays(riyadh(), -1);
+  const out = [];
+  if (MODE === "backfill") for (let m = `${y.slice(0, 4)}-01-01`; m < monthStart(y); m = shiftMonth(m, 1)) out.push([m, monthEnd(m)]);
+  else if (Number(riyadh().slice(8, 10)) <= 10) {
+    const prev = shiftMonth(monthStart(y), -1);
+    out.push([prev, monthEnd(prev)]);
+  }
+  out.push([monthStart(y), y]);
+  return out;
+}
+
+/** A report file's table: an HTML export (rows split at «</tr>», some never open «<tr>»), else Excel. */
+async function tableOf(file) {
+  const bytes = await readFile(file);
+  const text = bytes.subarray(0, 400).toString("utf-8").replace(/^\uFEFF/, "");
+  if (/^\s*</.test(text)) {
+    const html = bytes.toString("utf-8");
+    const clean = (c) => c.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/&nbsp;/gi, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/\s+/g, " ").trim();
+    return html
+      .split(/<\/tr\s*>/i)
+      .map((chunk) => [...chunk.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)(?:<\/t[dh]\s*>|(?=<t[dh]\b)|$)/gi)].map((c) => clean(c[1])))
+      .filter((r) => r.length);
+  }
+  const XLSX = (await import("xlsx")).default;
+  const book = XLSX.read(bytes, { type: "buffer" });
+  return XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { header: 1, raw: false, defval: "" }).map((r) => r.map((c) => String(c ?? "").trim()));
+}
+
+/**
+ * Adds up amount columns per doctor (only totals leave this run; no invoice or patient row).
+ * Columns are found by their titles; for a title that appears twice, the last one (a line «Total»).
+ */
+function totalsPerDoctor(table, nameTitles, amountTitles) {
+  const key = (v) => String(v ?? "").toLowerCase().replace(/[\s_./()-]+/g, "");
+  const at = table.findIndex((r) => r.some((c) => nameTitles.includes(key(c))) && amountTitles.every((alts) => r.some((c) => alts.includes(key(c)))));
+  if (at < 0) throw new Error("columns not found");
+  const head = table[at].map(key);
+  const nameCol = nameTitles.map((t) => head.lastIndexOf(t)).find((i) => i >= 0);
+  const cols = amountTitles.map((alts) => alts.map((t) => head.lastIndexOf(t)).find((i) => i >= 0));
+  const byName = {};
+  let rows = 0;
+  let skipped = 0;
+  for (const r of table.slice(at + 1)) {
+    const name = String(r[nameCol] ?? "").trim();
+    const values = cols.map((c) => Number(String(r[c] ?? "").replace(/[,\s]/g, "")));
+    if (!name || /^(total|grand total|الإجمالي|المجموع)/i.test(name)) continue;
+    if (values.some((v, i) => !Number.isFinite(v) || String(r[cols[i]] ?? "").trim() === "")) {
+      skipped++;
+      continue;
+    }
+    rows++;
+    const t = (byName[name] ??= cols.map(() => 0));
+    values.forEach((v, i) => (t[i] = Math.round((t[i] + v) * 100) / 100));
+  }
+  return { byName, rows, skipped };
+}
+
+/** Sends a month's totals per doctor to the site (kind income or materials). */
+async function sendCommissions(dir, kind, month, byName) {
+  const file = join(dir, `commissions-${kind}-${month}.json`);
+  await writeFile(file, JSON.stringify(byName));
+  const res = await postFile(`${SITE}/api/finance/commissions-ingest`, file, { kind, month });
+  const body = await res.json().catch(() => ({}));
+  await rm(file, { force: true });
+  if (!res.ok) throw new Error(`site ${res.status} ${body?.error ?? ""}`.trim());
+  return body ?? {};
+}
+
 function ranges() {
   const today = riyadh();
   // The daily run at 1 am: the whole of the day before.
@@ -903,7 +977,7 @@ async function main() {
   }
   // Only reports whose export button is known (the rest are still being set up).
   // «enabled: false»: still being set up (discover tries it, scheduled runs skip it).
-  const reports = (config.reports ?? []).filter((r) => r.export && r.enabled !== false);
+  const reports = (config.reports ?? []).filter((r) => r.export && r.enabled !== false && (MODE !== "commissions" || r.kind === "commission-income"));
   if (!reports.length) {
     log("skipped: reports not configured yet");
     return;
@@ -930,11 +1004,11 @@ async function main() {
     }
 
     // «appointments»: this year's appointments only (no invoices, no accounting).
-    for (const [from, to] of MODE === "appointments" ? [] : ranges()) {
+    for (const [from, to] of MODE === "appointments" || MODE === "commissions" ? [] : ranges()) {
       const vars = { from: format(from, config.dateFormat), to: format(to, config.dateFormat) };
       for (const rep of reports) {
         // Appointments have their own periods (below).
-        if (rep.kind === "appointments") continue;
+        if (rep.kind === "appointments" || rep.kind === "commission-income") continue;
         // Installments are a snapshot: once per run, not per month.
         if (rep.snapshot && from !== ranges().at(-1)[0]) continue;
         const name = `${rep.name} ${from.slice(0, 7)}`;
@@ -972,7 +1046,7 @@ async function main() {
     // The Appointments Report (attendance): the month so far, every night and on «تحديث الآن»
     // (statuses change after the day: a no-show marked the next morning); a backfill takes this
     // year's months. One branch at a time; the site keeps no name, mobile or file number.
-    for (const rep of reports.filter((r) => r.kind === "appointments")) {
+    for (const rep of reports.filter((r) => r.kind === "appointments" && MODE !== "commissions")) {
       for (const [from, to] of apptRanges()) {
         for (const branch of rep.branches ?? []) {
           const name = `${rep.name} ${branch} ${from}..${to.slice(8)}`;
@@ -997,7 +1071,36 @@ async function main() {
         }
       }
     }
-    // Microchips Accounting: trial balances and the chart of accounts.
+    // Doctors' commissions: the Doctors Income Report per month, added up per doctor here
+    // (PatientNet, TaxAmount); only those totals are sent.
+    for (const rep of MODE === "appointments" ? [] : reports.filter((r) => r.kind === "commission-income")) {
+      for (const [from, to] of commMonths()) {
+        const month = from.slice(0, 7);
+        const name = `${rep.name} ${month}`;
+        try {
+          await ensureSignedIn(page);
+          if (rep.menu) await openMenu(page, rep.menu);
+          const pattern = rep.dateFormat ?? config.dateFormat;
+          const file = await exportReport(latest(page), rep, { from: format(from, pattern), to: format(to, pattern), branch: "" }, dir, `commissions-${month}`);
+          await closeOthers(page);
+          const sums = totalsPerDoctor(await tableOf(file), ["doctor", "doctorname"], [["patientnet"], ["taxamount", "taxtotal"]]);
+          await rm(file, { force: true });
+          const byName = Object.fromEntries(Object.entries(sums.byName).map(([n, [patientNet, tax]]) => [n, { patientNet, tax }]));
+          const answer = await sendCommissions(dir, "income", month, byName);
+          const doctors = Object.keys(byName).length;
+          console.log(`check ${name}: ${sums.rows} invoice rows (${sums.skipped} without amounts), ${doctors} doctors sent, ${answer.skipped ? "month approved: kept as it is" : `${answer.names ?? "?"} stored`}`);
+          if (!answer.skipped && answer.names !== doctors) throw new Error("check mismatch");
+          sent++;
+          RUN.rows += sums.rows;
+          log(name);
+        } catch (error) {
+          failed++;
+          failedBecause(error, "pms");
+          log(`${name} (${safe(error?.message, 200)})`, false);
+        }
+      }
+    }
+    // Microchips Accounting: trial balances and the chart of accounts (and the commissions' materials).
     const acct = MODE === "appointments" ? { failed: 0, sent: 0 } : await syncAccounting(browser, dir);
     failed += acct.failed;
     sent += acct.sent;
@@ -1099,7 +1202,9 @@ async function sendAcct(path, fields) {
  */
 async function syncAccounting(browser, dir) {
   const acct = config.accounting;
-  const reports = (acct?.reports ?? []).filter((r) => r.kind && (r.export || r.kind === "unposted") && r.enabled !== false);
+  const reports = (acct?.reports ?? []).filter(
+    (r) => r.kind && (r.export || r.kind === "unposted") && r.enabled !== false && (MODE !== "commissions" || r.kind === "commission-materials") && (MODE !== "accounting-2025" || r.kind !== "commission-materials")
+  );
   if (!reports.length) return { failed: 0, sent: 0 };
   if (!process.env.ACCT_USER || !process.env.ACCT_PASSWORD) {
     log("accounting: skipped (ACCT_USER / ACCT_PASSWORD secrets not set yet)");
@@ -1182,7 +1287,34 @@ async function syncAccounting(browser, dir) {
     }
   }
   // «refresh» (the update button): trial balances only, the chart stays as last night's.
-  for (const rep of reports.filter((r) => r.kind !== "statement" && r.kind !== "unposted" && ((MODE !== "accounting-2025" && MODE !== "refresh") || r.kind === "tb"))) {
+  // Doctors' commissions: the Released Items Report per month, its line «Total» added up per doctor.
+  for (const rep of reports.filter((r) => r.kind === "commission-materials")) {
+    for (const [from, to] of commMonths()) {
+      const month = from.slice(0, 7);
+      const name = `${rep.name} ${month}`;
+      try {
+        await open(rep);
+        await setYear(page, from.slice(0, 4));
+        const file = await exportReport(latest(page), rep, { from: format(from, pattern), to: format(to, pattern), branch: "" }, dir, `materials-${month}`);
+        await closeOthers(page);
+        const sums = totalsPerDoctor(await tableOf(file), ["doctorname", "doctor"], [["total"]]);
+        await rm(file, { force: true });
+        const byName = Object.fromEntries(Object.entries(sums.byName).map(([n, [total]]) => [n, total]));
+        const answer = await sendCommissions(dir, "materials", month, byName);
+        const doctors = Object.keys(byName).length;
+        console.log(`check ${name}: ${sums.rows} item rows (${sums.skipped} without amounts), ${doctors} doctors sent, ${answer.skipped ? "month approved: kept as it is" : `${answer.names ?? "?"} stored`}`);
+        if (!answer.skipped && answer.names !== doctors) throw new Error("check mismatch");
+        sent++;
+        RUN.rows += sums.rows;
+        log(name);
+      } catch (error) {
+        failed++;
+        failedBecause(error, "acct");
+        log(`${name} (${safe(error?.message, 200)})`, false);
+      }
+    }
+  }
+  for (const rep of reports.filter((r) => r.kind !== "statement" && r.kind !== "unposted" && r.kind !== "commission-materials" && ((MODE !== "accounting-2025" && MODE !== "refresh") || r.kind === "tb"))) {
     const periods = rep.kind === "tb" ? acctMonths() : [[null, null]];
     for (const [from, to] of periods) {
       for (const branch of rep.branches ?? [null]) {

@@ -220,7 +220,11 @@ async function SettingsTab({
         ? ar
           ? "قائمة الدخل"
           : "Income statement"
-        : (OPS_SHARE_TABS as readonly string[]).includes(k)
+        : k === "doctors"
+          ? ar
+            ? "الأطباء (النسب وأداء كل طبيب)"
+            : "Doctors (commissions and each doctor's performance)"
+          : (OPS_SHARE_TABS as readonly string[]).includes(k)
           ? OPS_TAB_NAMES[ar ? "ar" : "en"][k as OpsTab]
           : ACCT_TAB_NAMES[ar ? "ar" : "en"][k as AcctTab];
 
@@ -398,10 +402,10 @@ async function SettingsTab({
               <tbody className="divide-y divide-ink-100/70">
                 {SHARE_TABS.map((k, i) => (
                   <Fragment key={k}>
-                    {(i === 0 || k === OPS_SHARE_TABS[0]) && (
+                    {(i === 0 || k === OPS_SHARE_TABS[0] || k === "doctors") && (
                       <tr className="bg-sand-50">
                         <td colSpan={SHARE_COPIES.length + 1} className="px-3 py-2 text-xs font-extrabold text-primary-800">
-                          {k === OPS_SHARE_TABS[0] ? (ar ? "الأداء التشغيلي" : "Operating performance") : ar ? "الأداء المالي" : "Financial performance"}
+                          {k === "doctors" ? (ar ? "الأطباء" : "Doctors") : k === OPS_SHARE_TABS[0] ? (ar ? "الأداء التشغيلي" : "Operating performance") : ar ? "الأداء المالي" : "Financial performance"}
                         </td>
                       </tr>
                     )}

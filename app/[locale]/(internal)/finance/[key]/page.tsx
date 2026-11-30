@@ -1,7 +1,9 @@
 import { ActiveTabIntoView } from "@/components/finance/ActiveTabIntoView";
 import { Suspense } from "react";
 import { TabSkeleton } from "@/components/finance/TabSkeleton";
-import { loadAcctTab, loadDashboard, loadOps, loadPnl } from "@/lib/financeCache";
+import { loadAcctTab, loadCommissionsView, loadDashboard, loadOps, loadPnl } from "@/lib/financeCache";
+import { DoctorsView } from "@/components/finance/DoctorsView";
+import { prevMonth, readMonths } from "@/lib/commissions";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Eye } from "lucide-react";
@@ -54,15 +56,18 @@ export default async function FinanceSharePage({
   const t = financeText(locale);
   const base = localePath(locale, `/finance/${params.key}`);
   // The same tabs as Control Panel → الأداء المالي, read-only (no settings), less the ones this copy hides.
-  const ALL_TABS = ["dashboard", "income", ...ACCT_TABS, ...OPS_TABS] as const satisfies readonly (typeof SHARE_TABS)[number][];
+  const ALL_TABS = ["dashboard", "income", ...ACCT_TABS, ...OPS_TABS, "doctors"] as const satisfies readonly (typeof SHARE_TABS)[number][];
   const TABS = ALL_TABS.filter((k) => !hidden.has(k));
   if (!TABS.length) notFound();
   const tab = TABS.find((k) => k === searchParams.tab) ?? TABS[0];
   const groups = [
     { key: "finance", name: locale === "ar" ? "الأداء المالي" : "Financial performance", tabs: TABS.filter((k) => !isOpsTab(k)) },
     { key: "operations", name: locale === "ar" ? "الأداء التشغيلي" : "Operating performance", tabs: TABS.filter((k) => isOpsTab(k)) },
+    { key: "doctors", name: locale === "ar" ? "الأطباء" : "Doctors", tabs: TABS.filter((k) => k === "doctors") },
   ].filter((g) => g.tabs.length > 0);
-  const activeGroup = isOpsTab(tab) ? "operations" : "finance";
+  const activeGroup = tab === "doctors" ? "doctors" : isOpsTab(tab) ? "operations" : "finance";
+  // The doctors' own tab shows every per-doctor table: the operating tabs then don't repeat them.
+  const doctorsTab = (TABS as readonly string[]).includes("doctors");
   const tabName = (k: (typeof ALL_TABS)[number]) =>
     k === "dashboard"
       ? t.tabDashboard
@@ -70,7 +75,11 @@ export default async function FinanceSharePage({
         ? locale === "ar"
           ? "قائمة الدخل"
           : "Income statement"
-        : isOpsTab(k)
+        : k === "doctors"
+          ? locale === "ar"
+            ? "النسب وأداء الأطباء"
+            : "Commissions and performance"
+          : isOpsTab(k)
           ? OPS_TAB_NAMES[locale === "ar" ? "ar" : "en"][k]
           : ACCT_TAB_NAMES[locale === "ar" ? "ar" : "en"][k];
   const upTo = addDays(riyadhDate(), -1);
@@ -126,7 +135,7 @@ export default async function FinanceSharePage({
       <ActiveTabIntoView deps={tab} />
       {/* The tab bars show at once; the figures stream in (a skeleton until then). */}
       <Suspense key={JSON.stringify([tab, searchParams])} fallback={<TabSkeleton label={locale === "ar" ? "جارٍ تحميل الأرقام…" : "Loading the figures…"} />}>
-        <TabBody tab={tab} copy={copy} locale={locale} searchParams={searchParams} base={base} upTo={upTo} acctBranch={acctBranch} href={href} />
+        <TabBody tab={tab} copy={copy} locale={locale} searchParams={searchParams} base={base} upTo={upTo} acctBranch={acctBranch} href={href} doctorsTab={doctorsTab} />
       </Suspense>
     </main>
   );
@@ -142,6 +151,7 @@ async function TabBody({
   upTo,
   acctBranch,
   href,
+  doctorsTab,
 }: {
   tab: (typeof SHARE_TABS)[number];
   copy: ShareCopy;
@@ -151,14 +161,32 @@ async function TabBody({
   upTo: string;
   acctBranch: AcctBranch;
   href: (defaultBasis: AcctBasis) => (q: { branch?: AcctBranch; basis?: AcctBasis }) => string;
+  doctorsTab: boolean;
 }) {
   // «آخر تحديث» only: the update button is the Control Panel's, never a share link's.
   const [status, ops] = await Promise.all([readFinanceStatus(), readOpsSettings()]);
   const lastUpdate = status.lastSuccessAt;
   let body;
-  if (isOpsTab(tab)) {
-    // The operating tabs: doctor level in the management copy, and in Al-Maghrabi's only when allowed (built on the server).
-    const doctorLevel = copy === "management" || ops.maghrabiDoctorLevel;
+  if (tab === "doctors") {
+    // Commissions (both copies, rates included: the clinic's choice) and every per-doctor table.
+    const months = await readMonths();
+    const fallback = months.filter((m) => m <= upTo.slice(0, 7)).at(-1) ?? prevMonth(upTo.slice(0, 7));
+    const month = /^\d{4}-\d{2}$/.test(searchParams.month ?? "") ? searchParams.month! : fallback;
+    const branch = searchParams.branch === "abha" || searchParams.branch === "khamis" ? searchParams.branch : "all";
+    const docHref = (q: { month?: string; branch?: "all" | "abha" | "khamis" }) => {
+      const p = new URLSearchParams({ tab });
+      const m = q.month ?? month;
+      const b = q.branch ?? branch;
+      if (m !== fallback) p.set("month", m);
+      if (b !== "all") p.set("branch", b);
+      return `${base}?${p.toString()}`;
+    };
+    const [view, opsData] = await Promise.all([loadCommissionsView(month, branch), loadOps({ month, branch, doctorLevel: true, locale, upTo })]);
+    body = <DoctorsView view={view} ops={opsData} locale={locale} branch={branch} months={months} href={docHref} lastUpdate={lastUpdate} />;
+  } else if (isOpsTab(tab)) {
+    // The operating tabs: doctor level in the management copy, and in Al-Maghrabi's only when allowed (built on the server);
+    // never when the «الأطباء» tab shows them.
+    const doctorLevel = !doctorsTab && (copy === "management" || ops.maghrabiDoctorLevel);
     const month = /^\d{4}-\d{2}$/.test(searchParams.month ?? "") ? searchParams.month! : upTo.slice(0, 7);
     const opsBranch: BranchFilter = searchParams.branch === "abha" || searchParams.branch === "khamis" ? searchParams.branch : "all";
     const opsHref = (q: { month?: string; branch?: BranchFilter }) => {
