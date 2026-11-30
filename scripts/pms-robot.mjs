@@ -545,6 +545,16 @@ async function inspect(file, strict = false) {
   }
   // An HTML table the reader may not see whole: its row count straight from the markup (no values).
   const htmlRows = kind === "html table" ? ` (html rows ${(bytes.toString("utf-8").match(/<tr[\s>]/gi) ?? []).length})` : "";
+  if (kind === "html table") {
+    // The markup's shape only: tag names and how often they appear, and the tags (no text) around the first cells.
+    const markup = bytes.toString("utf-8");
+    const tags = [...markup.matchAll(/<\/?([a-zA-Z][\w:-]*)/g)].map((m) => m[0].toLowerCase());
+    const counts = new Map();
+    for (const t of tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+    console.log(`markup tags: ${[...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([t, n]) => `${t} ${n}`).join(" | ")}`);
+    const first = tags.findIndex((t) => /^<(td|th|cell)$/.test(t));
+    console.log(`markup around the first cells: ${tags.slice(Math.max(0, first - 12), first + 60).join(" ")}`);
+  }
   console.log(`file: ${kind}, ${Math.max(1, Math.round(bytes.length / 1024))} KB, rows ${rows}${htmlRows}`);
   if (columns.length) console.log(`file columns: ${columns.join(" | ")}`);
 }
