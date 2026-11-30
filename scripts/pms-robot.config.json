@@ -558,14 +558,6 @@
       ],
       "enabled": false,
       "range": "month",
-      "look": [
-        {
-          "clickText": "Filters"
-        },
-        {
-          "wait": 1500
-        }
-      ],
       "steps": [
         {
           "clickText": "Filters"
@@ -582,41 +574,18 @@
           "value": "{to}"
         },
         {
-          "clickText": "Apply Filters (Excel)"
+          "clickText": "Apply Filters"
         },
         {
-          "wait": 8000
+          "wait": 10000
         }
       ],
-      "export": "Apply Filters (Excel)",
+      "export": "Excel",
       "alternatives": [
         {
-          "steps": [
-            {
-              "clickText": "Filters"
-            },
-            {
-              "wait": 1500
-            },
-            {
-              "fill": "#fromDate-txt",
-              "value": "{from}"
-            },
-            {
-              "fill": "#toDate-txt",
-              "value": "{to}"
-            },
-            {
-              "clickText": "Apply Filters"
-            },
-            {
-              "wait": 8000
-            }
-          ],
-          "export": "Excel"
+          "export": "Excel (Big Table)"
         }
       ],
-      "valuesOf": [],
       "timeout": 90000
     }
   ],
@@ -876,14 +845,6 @@
         "$comment": "Doctors' commissions (being set up: discover only, no kind so scheduled runs skip it). Materials released per doctor in the month (Total).",
         "url": "/accounting/ItemRequestRelease_Report/Index",
         "range": "month",
-        "look": [
-          {
-            "clickText": "Filters"
-          },
-          {
-            "wait": 1500
-          }
-        ],
         "steps": [
           {
             "clickText": "Filters"
@@ -892,21 +853,46 @@
             "wait": 1500
           },
           {
-            "fill": "#fromDate-txt",
+            "fill": "#fromDate_txt",
             "value": "{from}"
           },
           {
-            "fill": "#toDate-txt",
+            "fill": "#toDate_txt",
             "value": "{to}"
           },
           {
-            "clickText": "Run Report"
+            "clickText": "Search"
           },
           {
             "wait": 10000
           }
         ],
-        "export": "Excel"
+        "export": "Excel",
+        "alternatives": [
+          {
+            "steps": [
+              {
+                "clickText": "Filters"
+              },
+              {
+                "wait": 1500
+              },
+              {
+                "fill": "#fromDate_txt",
+                "value": "{from}"
+              },
+              {
+                "fill": "#toDate_txt",
+                "value": "{to}"
+              }
+            ],
+            "export": "Download As Excel"
+          }
+        ],
+        "valuesOf": [
+          "Status",
+          "Group"
+        ]
       }
     ],
     "explore": [],

@@ -543,7 +543,9 @@ async function inspect(file, strict = false) {
   } catch {
     // Not readable here; the site's own reader decides.
   }
-  console.log(`file: ${kind}, ${Math.max(1, Math.round(bytes.length / 1024))} KB, rows ${rows}`);
+  // An HTML table the reader may not see whole: its row count straight from the markup (no values).
+  const htmlRows = kind === "html table" ? ` (html rows ${(bytes.toString("utf-8").match(/<tr[\s>]/gi) ?? []).length})` : "";
+  console.log(`file: ${kind}, ${Math.max(1, Math.round(bytes.length / 1024))} KB, rows ${rows}${htmlRows}`);
   if (columns.length) console.log(`file columns: ${columns.join(" | ")}`);
 }
 
