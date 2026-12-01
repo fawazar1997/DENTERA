@@ -3,6 +3,7 @@ import type { Locale } from "./i18n";
 import { getDictionary } from "./dictionaries";
 import { getBranches, getDepartments, getDoctors, getSettings } from "./db";
 import { doctorDepartmentIds } from "./doctorDepartments";
+import { riyadhDate } from "./financeMetrics";
 import type { DirectoryDoctor, DirectoryLabels } from "@/components/DoctorDirectory";
 
 /** True when `key` matches the directory link saved in the control panel. */
@@ -37,6 +38,14 @@ export async function getDirectoryData(
   const ownDays = (d: (typeof doctors)[number]) =>
     (d.branchIds ?? []).filter((id) => (d.directoryDays?.[id] ?? []).length > 0).map((branchId) => ({ branchId, days: d.directoryDays![branchId] }));
 
+  // A leave that hasn't ended (today or later, or until further notice): on now, or coming.
+  const today = riyadhDate();
+  const leaveOf = (d: (typeof doctors)[number]) => {
+    const l = d.directoryLeave;
+    if (!l?.from || (l.to && l.to < today)) return undefined;
+    return { from: l.from, to: l.to, note: l.note, now: l.from <= today };
+  };
+
   const list: DirectoryDoctor[] = doctors
     .filter((d) => includeExcluded || d.showInDirectory !== false)
     .map((d) => ({
@@ -54,6 +63,7 @@ export async function getDirectoryData(
     days: showDays && d.showHoursInDirectory !== false ? ownDays(d) : [],
     // Control panel copy only: the doctor has working days set, hidden from the directory by their switch.
     daysHidden: includeExcluded && showDays && d.showHoursInDirectory === false && ownDays(d).length > 0,
+    leave: leaveOf(d),
   }));
 
   const labels: DirectoryLabels = {
@@ -78,6 +88,11 @@ export async function getDirectoryData(
     inToday: dict.admin.inToday,
     notInToday: dict.admin.notInToday,
     daysHidden: dict.admin.hoursHiddenBadge,
+    onLeave: dict.admin.directoryOnLeave,
+    leaveUntil: dict.admin.directoryLeaveUntil,
+    leaveOpen: dict.admin.directoryLeaveOpen,
+    leaveComing: dict.admin.directoryLeaveComing,
+    leaveFrom: dict.admin.directoryLeaveFrom,
   };
 
   return {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Lock } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Lock, Plane } from "lucide-react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { getBranches, getDoctors } from "@/lib/db";
 import { getDictionary } from "@/lib/dictionaries";
@@ -12,6 +12,7 @@ import { DAY_NAMES, WEEK_ORDER } from "@/lib/hours";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import { DoctorHoursPicker } from "@/components/DoctorHoursPicker";
 import { Logo } from "@/components/Logo";
+import { riyadhDate } from "@/lib/financeMetrics";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,7 @@ export default async function SupervisorDoctorDaysPage({
   const other = ar ? "en" : "ar";
   const Back = ar ? ArrowRight : ArrowLeft;
 
+  const today = riyadhDate();
   const list = [...doctors]
     .sort((a, b) => (ar ? a.nameAr : a.nameEn).localeCompare(ar ? b.nameAr : b.nameEn, ar ? "ar" : "en"))
     .map((d) => ({
@@ -53,6 +55,7 @@ export default async function SupervisorDoctorDaysPage({
       other: ar ? d.nameEn : d.nameAr,
       branches: (d.branchIds ?? []).map((id) => branchName.get(id)).filter(Boolean).join("، ") || "—",
       ownHours: Object.values(d.directoryDays ?? {}).some((days) => days.length > 0),
+      onLeave: Boolean(d.directoryLeave && (!d.directoryLeave.to || d.directoryLeave.to >= today)),
       href: `${base}?doctor=${encodeURIComponent(d.id)}`,
       current: d.id === searchParams.doctor,
     }));
@@ -93,7 +96,7 @@ export default async function SupervisorDoctorDaysPage({
           {/* On a phone the list shows until a doctor is chosen. */}
           <section className={`card min-w-0 p-4 ${doctor ? "hidden lg:block" : ""}`}>
             <h1 className="mb-3 font-extrabold text-ink-950">{t.hoursPick}</h1>
-            <DoctorHoursPicker doctors={list} labels={{ search: t.hoursSearch, none: t.hoursNone, ownHours: t.hoursOwn }} />
+            <DoctorHoursPicker doctors={list} labels={{ search: t.hoursSearch, none: t.hoursNone, ownHours: t.hoursOwn, leave: t.leaveBadge }} />
           </section>
 
           <section className="min-w-0">
@@ -124,6 +127,12 @@ export default async function SupervisorDoctorDaysPage({
                     <input type="hidden" name="key" value={params.key} />
                     <input type="hidden" name="locale" value={locale} />
                     <input type="hidden" name="doctorId" value={doctor.id} />
+                    {searchParams.error === "leave" && (
+                      <p role="alert" className="flex items-center gap-2 rounded-xl bg-accent-100 px-3 py-2 text-sm font-semibold text-ink-900">
+                        <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+                        {t.leaveError}
+                      </p>
+                    )}
                     {doctorBranches.map((branch) => {
                       const chosen = new Set(doctor.directoryDays?.[branch.id] ?? []);
                       return (
@@ -146,6 +155,35 @@ export default async function SupervisorDoctorDaysPage({
                         </fieldset>
                       );
                     })}
+                    {/* Leave: shown on the doctor's card in the directory while it lasts. */}
+                    <fieldset className="min-w-0 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
+                      <legend className="flex items-center gap-2 px-1 text-sm font-bold text-ink-900">
+                        <Plane className="h-4 w-4 text-amber-700" />
+                        {t.leaveTitle}
+                      </legend>
+                      <p className="text-xs text-ink-500">{t.leaveHint}</p>
+                      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                        <label className="text-sm font-semibold text-ink-700">
+                          {t.leaveFrom}
+                          <input type="date" name="leaveFrom" defaultValue={doctor.directoryLeave?.from ?? ""} className="input mt-1" />
+                        </label>
+                        <label className="text-sm font-semibold text-ink-700">
+                          {t.leaveTo}
+                          <input type="date" name="leaveTo" defaultValue={doctor.directoryLeave?.to ?? ""} className="input mt-1" />
+                          <span className="mt-1 block text-xs font-normal text-ink-500">{t.leaveToHint}</span>
+                        </label>
+                        <label className="text-sm font-semibold text-ink-700 sm:col-span-2">
+                          {t.leaveNote}
+                          <input name="leaveNote" maxLength={80} defaultValue={doctor.directoryLeave?.note ?? ""} placeholder={t.leaveNotePlaceholder} className="input mt-1" />
+                        </label>
+                      </div>
+                      {doctor.directoryLeave && (
+                        <label className="mt-3 flex items-center gap-2 text-sm font-semibold text-ink-700">
+                          <input type="checkbox" name="leaveClear" className="h-4 w-4 accent-primary-600" />
+                          {t.leaveClear}
+                        </label>
+                      )}
+                    </fieldset>
                     <SubmitButton label={t.hoursSave} savedLabel={t.hoursSaved} />
                   </form>
                 )}

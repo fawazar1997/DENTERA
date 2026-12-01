@@ -57,6 +57,8 @@ export type Doctor = {
    * 6 = Saturday). Separate from `hours`, which is the website's; edited through the supervisor link.
    */
   directoryDays?: Record<string, number[]>;
+  /** A leave for the coordination directory (YYYY-MM-DD; no «to»: until further notice). Edited through the supervisor link. */
+  directoryLeave?: { from: string; to?: string; note?: string };
   /**
    * Call-center extension per branch id: new booking requests for this
    * doctor at that branch are assigned to it automatically.

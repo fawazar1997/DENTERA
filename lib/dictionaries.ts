@@ -643,6 +643,11 @@ export const dictionaries = {
       directoryToday: "Today",
       inToday: "In today",
       notInToday: "Not in today",
+      directoryOnLeave: "On leave",
+      directoryLeaveUntil: "until",
+      directoryLeaveOpen: "until further notice",
+      directoryLeaveComing: "Leave coming",
+      directoryLeaveFrom: "from",
       lowResPhoto: "Low-resolution photo",
       removePhoto: "Remove current photo (on save)",
       photoQualityHint:
@@ -1299,6 +1304,11 @@ export const dictionaries = {
       directoryToday: "اليوم",
       inToday: "متواجد اليوم",
       notInToday: "غير متواجد اليوم",
+      directoryOnLeave: "في إجازة",
+      directoryLeaveUntil: "حتى",
+      directoryLeaveOpen: "حتى إشعار آخر",
+      directoryLeaveComing: "إجازة قادمة",
+      directoryLeaveFrom: "من",
       lowResPhoto: "دقة الصورة منخفضة",
       removePhoto: "حذف الصورة الحالية (عند الحفظ)",
       photoQualityHint:

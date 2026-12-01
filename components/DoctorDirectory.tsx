@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, Copy, Check, X, EyeOff, CalendarDays } from "lucide-react";
+import { Search, Copy, Check, X, EyeOff, CalendarDays, Plane } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
 import { DAY_NAMES, WEEK_ORDER, saudiNow } from "@/lib/hours";
 import { whatsappHref } from "@/lib/phone";
@@ -26,6 +26,8 @@ export type DirectoryDoctor = {
   days: { branchId: string; days: number[] }[];
   /** Control panel copy: the doctor's working days are set but hidden from the directory. */
   daysHidden?: boolean;
+  /** A leave that hasn't ended: on now, or coming (dates YYYY-MM-DD; no «to»: until further notice). */
+  leave?: { from: string; to?: string; note?: string; now: boolean };
 };
 
 type Option = { id: string; nameEn: string; nameAr: string };
@@ -52,14 +54,22 @@ export type DirectoryLabels = {
   inToday: string;
   notInToday: string;
   daysHidden: string;
+  onLeave: string;
+  leaveUntil: string;
+  leaveOpen: string;
+  leaveComing: string;
+  leaveFrom: string;
 };
+
+/** 2026-12-15 → 15-12-2026, kept left to right inside Arabic text. */
+const dmyDate = (iso: string) => `\u2066${iso.split("-").reverse().join("-")}\u2069`;
 
 /**
  * A doctor's working days in one branch (the directory's own days, no times), Saturday first,
  * with today marked. "Today" is worked out in the browser after the page shows, so the server's
  * and the browser's first render are the same.
  */
-function DaysRow({ branchName, days, locale, labels }: { branchName: string; days: number[]; locale: Locale; labels: DirectoryLabels }) {
+function DaysRow({ branchName, days, locale, labels, onLeave = false }: { branchName: string; days: number[]; locale: Locale; labels: DirectoryLabels; onLeave?: boolean }) {
   const [today, setToday] = useState<number | null>(null);
   useEffect(() => {
     setToday(saudiNow().day);
@@ -67,15 +77,15 @@ function DaysRow({ branchName, days, locale, labels }: { branchName: string; day
     return () => clearInterval(id);
   }, []);
   const set = new Set(days);
-  const inToday = today !== null && set.has(today);
+  const inToday = !onLeave && today !== null && set.has(today);
   return (
     <div className="rounded-xl bg-white px-3 py-2 ring-1 ring-ink-100">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <CalendarDays className="h-3.5 w-3.5 flex-shrink-0 text-primary-600" aria-hidden="true" />
         <span className="font-bold text-ink-900">{branchName}</span>
         {today !== null && (
-          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${inToday ? "bg-emerald-50 text-emerald-700" : "bg-ink-100 text-ink-500"}`}>
-            {inToday ? labels.inToday : labels.notInToday}
+          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${inToday ? "bg-emerald-50 text-emerald-700" : onLeave ? "bg-amber-50 text-amber-800" : "bg-ink-100 text-ink-500"}`}>
+            {inToday ? labels.inToday : onLeave ? labels.onLeave : labels.notInToday}
           </span>
         )}
       </div>
@@ -83,7 +93,7 @@ function DaysRow({ branchName, days, locale, labels }: { branchName: string; day
         {WEEK_ORDER.filter((d) => set.has(d)).map((d) => (
           <li
             key={d}
-            className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${d === today ? "bg-primary-500 text-white" : "bg-primary-50 text-primary-900"}`}
+            className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${d === today && !onLeave ? "bg-primary-500 text-white" : "bg-primary-50 text-primary-900"}`}
           >
             {DAY_NAMES[locale][d]}
           </li>
@@ -341,12 +351,25 @@ export function DoctorDirectory({
                 </div>
               </div>
 
+              {/* A leave: on now (amber), or coming. */}
+              {doctor.leave && (
+                <div className={`mt-3 flex items-start gap-2 rounded-xl px-3 py-2 text-xs ring-1 ${doctor.leave.now ? "bg-amber-50 text-amber-900 ring-amber-200" : "bg-sand-50 text-ink-700 ring-ink-100"}`}>
+                  <Plane className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+                  <p className="min-w-0">
+                    <span className="font-bold">{doctor.leave.now ? labels.onLeave : labels.leaveComing}</span>{" "}
+                    {doctor.leave.now ? "" : `${labels.leaveFrom} ${dmyDate(doctor.leave.from)} `}
+                    {doctor.leave.to ? `${labels.leaveUntil} ${dmyDate(doctor.leave.to)}` : labels.leaveOpen}
+                    {doctor.leave.note && <span className="block text-[11px] opacity-80">{doctor.leave.note}</span>}
+                  </p>
+                </div>
+              )}
+
               {/* The doctor's working days, one row per branch. */}
               {doctor.days.length > 0 && (
                 <div className="mt-3 space-y-1.5">
                   <p className="text-[10px] font-bold text-ink-400">{labels.workingHours}</p>
                   {doctor.days.map((h) => (
-                    <DaysRow key={h.branchId} branchName={branchName.get(h.branchId) ?? ""} days={h.days} locale={locale} labels={labels} />
+                    <DaysRow key={h.branchId} branchName={branchName.get(h.branchId) ?? ""} days={h.days} locale={locale} labels={labels} onLeave={doctor.leave?.now} />
                   ))}
                 </div>
               )}

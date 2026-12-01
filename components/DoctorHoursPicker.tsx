@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Clock, Search } from "lucide-react";
+import { Clock, Plane, Search } from "lucide-react";
 
-export type PickerDoctor = { id: string; name: string; other: string; branches: string; ownHours: boolean; href: string; current: boolean };
+export type PickerDoctor = { id: string; name: string; other: string; branches: string; ownHours: boolean; onLeave?: boolean; href: string; current: boolean };
 
 /** The supervisor's list of doctors, searchable by name (either language). */
-export function DoctorHoursPicker({ doctors, labels }: { doctors: PickerDoctor[]; labels: { search: string; none: string; ownHours: string } }) {
+export function DoctorHoursPicker({ doctors, labels }: { doctors: PickerDoctor[]; labels: { search: string; none: string; ownHours: string; leave?: string } }) {
   const [query, setQuery] = useState("");
   const fold = (t: string) =>
     t
@@ -42,6 +42,12 @@ export function DoctorHoursPicker({ doctors, labels }: { doctors: PickerDoctor[]
                   <span className="block truncate font-bold text-ink-900">{d.name}</span>
                   <span className="block truncate text-xs text-ink-500">{d.branches}</span>
                 </span>
+                {d.onLeave && (
+                  <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                    <Plane className="h-3 w-3" />
+                    {labels.leave}
+                  </span>
+                )}
                 {d.ownHours && (
                   <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
                     <Clock className="h-3 w-3" />
