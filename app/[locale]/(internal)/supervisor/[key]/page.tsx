@@ -6,11 +6,11 @@ import {
   ArrowRight,
   BookUser,
   CalendarCheck,
-  CalendarDays,
   ExternalLink,
   FolderOpen,
   LayoutGrid,
   Lock,
+  Stethoscope,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
@@ -61,7 +61,7 @@ export default async function SupervisorHomePage({ params }: { params: { locale:
     { href: `/bookings/${params.key}`, title: dict.admin.bookings, hint: t.bookingsHint, icon: CalendarCheck },
     { href: `/forms/${params.key}`, title: dict.admin.formsArchive, hint: t.formsHint, icon: FolderOpen },
     // When Control Panel → Supervisor link allows it.
-    ...(settings.supervisorCanEditHours !== false ? [{ href: `/doctor-days/${params.key}`, title: t.hoursTitle, hint: t.hoursHint, icon: CalendarDays }] : []),
+    ...(settings.supervisorCanEditHours !== false ? [{ href: `/doctor-days/${params.key}`, title: t.hoursTitle, hint: t.hoursHint, icon: Stethoscope }] : []),
   ];
   // Staff pages (not the supervisor's own), as small quick links, once
   // their private links exist.

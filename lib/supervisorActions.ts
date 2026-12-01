@@ -6,6 +6,7 @@ import { getDoctor, updateDoctor } from "./db";
 import { supervisorMayEditDays } from "./supervisorAccess";
 import { logActivity } from "./activity";
 import { isLocale, defaultLocale, localePath } from "./i18n";
+import { isBookingExtension } from "./extensions";
 
 /**
  * The supervisor saves one doctor's working days (through the supervisor link), for the
@@ -19,6 +20,18 @@ export async function saveDoctorDaysSupervisorAction(formData: FormData) {
   const id = String(formData.get("doctorId") ?? "");
   const doctor = await getDoctor(id);
   if (!doctor) throw new Error("Not found");
+  const back = (query: string) => redirect(localePath(locale, `/doctor-days/${key}?doctor=${encodeURIComponent(id)}&${query}`));
+  // Coordination mobile: digits only (Arabic digits read as Latin), empty removes it.
+  const coordRaw = String(formData.get("coordinationNumber") ?? "")
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[\s\-()]/g, "");
+  if (coordRaw && !/^\+?\d{7,15}$/.test(coordRaw)) back("error=coord");
+  // Booking extension per branch of the doctor (from the fixed list); empty: none.
+  const extensions: Record<string, string> = {};
+  for (const branchId of doctor.branchIds ?? []) {
+    const ext = String(formData.get(`extension_${branchId}`) ?? "");
+    if (isBookingExtension(ext)) extensions[branchId] = ext;
+  }
   const days: Record<string, number[]> = {};
   for (const branchId of doctor.branchIds ?? []) {
     const list = [...new Set(formData.getAll(`days_${branchId}`).map(Number))].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort();
@@ -31,11 +44,16 @@ export async function saveDoctorDaysSupervisorAction(formData: FormData) {
   };
   const from = iso("leaveFrom");
   const to = iso("leaveTo");
-  if (from && to && to < from) redirect(localePath(locale, `/doctor-days/${key}?doctor=${encodeURIComponent(id)}&error=leave`));
+  if (from && to && to < from) back("error=leave");
   const note = String(formData.get("leaveNote") ?? "").trim().slice(0, 80);
   const leave = formData.get("leaveClear") === "on" || !from ? undefined : { from, ...(to ? { to } : {}), ...(note ? { note } : {}) };
-  await updateDoctor(id, { directoryDays: Object.keys(days).length ? days : undefined, directoryLeave: leave });
-  await logActivity("supervisor", "/doctors", "update", `${doctor.nameAr} — ${locale === "ar" ? "أيام العمل" : "working days"}`);
+  await updateDoctor(id, {
+    coordinationNumber: coordRaw || undefined,
+    extensions: Object.keys(extensions).length ? extensions : undefined,
+    directoryDays: Object.keys(days).length ? days : undefined,
+    directoryLeave: leave,
+  });
+  await logActivity("supervisor", "/doctors", "update", `${doctor.nameAr} — ${locale === "ar" ? "التنسيق والتحويلة وأيام العمل والإجازة" : "coordination, extension, working days and leave"}`);
   revalidatePath("/", "layout");
   redirect(localePath(locale, `/doctor-days/${key}?doctor=${encodeURIComponent(id)}&saved=1`));
 }

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Lock, Plane } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Lock, Phone, Plane } from "lucide-react";
+import { BOOKING_EXTENSIONS } from "@/lib/extensions";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { getBranches, getDoctors } from "@/lib/db";
 import { getDictionary } from "@/lib/dictionaries";
@@ -17,7 +18,7 @@ import { riyadhDate } from "@/lib/financeMetrics";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Dentera — أيام عمل الأطباء",
+  title: "Dentera — الأطباء",
   robots: { index: false, follow: false, nocache: true },
   referrer: "no-referrer",
 };
@@ -119,20 +120,59 @@ export default async function SupervisorDoctorDaysPage({
                     {t.hoursSavedNote}
                   </p>
                 )}
-                <p className="mt-3 text-xs text-ink-500">{t.hoursBranchesNote}</p>
-                {doctorBranches.length === 0 ? (
-                  <p className="mt-4 rounded-xl bg-sand-50 p-3 text-sm text-ink-600 ring-1 ring-ink-100">{t.hoursNoBranches}</p>
-                ) : (
-                  <form action={saveDoctorDaysSupervisorAction} className="mt-4 space-y-4">
+                {/* Always the form: the coordination number needs no branch; days and extensions do. */}
+                {(
+                  <form
+                    // A new key after each save: the fields show what was saved (e.g. a number typed in Arabic digits).
+                    key={JSON.stringify([doctor.id, doctor.coordinationNumber, doctor.extensions, doctor.directoryDays, doctor.directoryLeave])}
+                    action={saveDoctorDaysSupervisorAction}
+                    className="mt-4 space-y-4"
+                  >
                     <input type="hidden" name="key" value={params.key} />
                     <input type="hidden" name="locale" value={locale} />
                     <input type="hidden" name="doctorId" value={doctor.id} />
-                    {searchParams.error === "leave" && (
+                    {(searchParams.error === "leave" || searchParams.error === "coord") && (
                       <p role="alert" className="flex items-center gap-2 rounded-xl bg-accent-100 px-3 py-2 text-sm font-semibold text-ink-900">
                         <AlertTriangle className="h-4 w-4 flex-shrink-0" />
-                        {t.leaveError}
+                        {searchParams.error === "coord" ? t.coordError : t.leaveError}
                       </p>
                     )}
+                    {/* Coordination mobile and booking extension (the same fields as the control panel's doctor form). */}
+                    <fieldset className="min-w-0 rounded-xl border border-primary-200 bg-primary-50/30 p-3">
+                      <legend className="flex items-center gap-2 px-1 text-sm font-bold text-ink-900">
+                        <Phone className="h-4 w-4 text-primary-600" />
+                        {t.contactTitle}
+                      </legend>
+                      <label className="block text-sm font-semibold text-ink-700">
+                        {t.coordLabel}
+                        <input name="coordinationNumber" dir="ltr" inputMode="tel" defaultValue={doctor.coordinationNumber ?? ""} placeholder="05xxxxxxxx" className="input mt-1" />
+                        <span className="mt-1 block text-xs font-normal text-ink-500">{t.coordHint}</span>
+                      </label>
+                      {doctorBranches.length > 0 && (
+                        <div className="mt-3">
+                          <p className="text-sm font-semibold text-ink-700">{t.extLabel}</p>
+                          <p className="text-xs text-ink-500">{t.extHint}</p>
+                          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                            {doctorBranches.map((branch) => (
+                              <label key={branch.id} className="block text-xs font-semibold text-ink-600">
+                                {ar ? branch.nameAr : branch.nameEn}
+                                <select name={`extension_${branch.id}`} defaultValue={doctor.extensions?.[branch.id] ?? ""} dir="ltr" className="input mt-1">
+                                  <option value="">—</option>
+                                  {BOOKING_EXTENSIONS.map((ext) => (
+                                    <option key={ext} value={ext}>
+                                      {ext}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </fieldset>
+                    <p className="text-sm font-bold text-ink-900">{t.daysTitle}</p>
+                    <p className="-mt-3 text-xs text-ink-500">{t.hoursBranchesNote}</p>
+                    {doctorBranches.length === 0 && <p className="rounded-xl bg-sand-50 p-3 text-sm text-ink-600 ring-1 ring-ink-100">{t.hoursNoBranches}</p>}
                     {doctorBranches.map((branch) => {
                       const chosen = new Set(doctor.directoryDays?.[branch.id] ?? []);
                       return (
