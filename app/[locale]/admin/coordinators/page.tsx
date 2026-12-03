@@ -7,7 +7,7 @@ import { riyadhDate } from "@/lib/financeMetrics";
 import { loadCoordinatorsView } from "@/lib/financeCache";
 import { overlaps, readCoordinators, spanInMonth, type Assignment } from "@/lib/coordinators";
 import { deleteAssignmentAction, importDistributionAction, saveAssignmentAction, saveCoordinatorAction } from "@/lib/coordinatorActions";
-import { CoordinatorsView } from "@/components/coordinators/CoordinatorsView";
+import { CoordinatorsView, coordState } from "@/components/coordinators/CoordinatorsView";
 import { ActiveTabIntoView } from "@/components/finance/ActiveTabIntoView";
 import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
 import { SubmitButton } from "@/components/admin/SubmitButton";
@@ -75,22 +75,28 @@ export default async function CoordinatorsPage({ params, searchParams }: { param
       <ActiveTabIntoView deps={tab} />
       <div className="mt-6">
         {tab === "perf" ? (
-          <CoordinatorsView
-            view={await loadCoordinatorsView(month, locale === "en" ? "en" : "ar")}
-            locale={locale}
-            coordinatorId={searchParams.c}
-            months={recentMonths()}
-            href={(q) => {
-              const p = new URLSearchParams({ tab: "perf", month: q.month ?? month });
-              if (q.c ?? searchParams.c) p.set("c", (q.c ?? searchParams.c)!);
-              return `${base}?${p.toString()}`;
-            }}
-          />
+          <PerfTab locale={locale} searchParams={searchParams} base={base} />
         ) : (
           <AssignTab locale={locale} searchParams={searchParams} month={month} />
         )}
       </div>
     </div>
+  );
+}
+
+async function PerfTab({ locale, searchParams, base }: { locale: Locale; searchParams: Search; base: string }) {
+  const state = coordState(searchParams);
+  const lang = locale === "en" ? "en" : "ar";
+  return (
+    <CoordinatorsView
+      view={state.mode === "month" ? await loadCoordinatorsView(state.month, lang) : undefined}
+      compare={state.mode === "compare" ? await Promise.all(state.range.map((m) => loadCoordinatorsView(m, lang))) : undefined}
+      locale={locale}
+      months={recentMonths()}
+      base={base}
+      fixed={{ tab: "perf" }}
+      state={state}
+    />
   );
 }
 

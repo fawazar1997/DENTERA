@@ -7,7 +7,7 @@ import { bookingsRole } from "@/lib/bookings";
 import { riyadhDate } from "@/lib/financeMetrics";
 import { loadCoordinatorsView } from "@/lib/financeCache";
 import { supervisorText } from "@/lib/supervisorText";
-import { CoordinatorsView } from "@/components/coordinators/CoordinatorsView";
+import { CoordinatorsView, coordState } from "@/components/coordinators/CoordinatorsView";
 import { Logo } from "@/components/Logo";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,8 @@ export default async function SupervisorCoordinatorsPage({ params, searchParams 
   const t = supervisorText(locale);
   const ar = locale === "ar";
   const base = localePath(locale, `/coordinators/${params.key}`);
-  const month = /^\d{4}-\d{2}$/.test(searchParams.month ?? "") ? searchParams.month! : prevMonth(riyadhDate().slice(0, 7));
+  const state = coordState(searchParams);
+  const lang = ar ? "ar" : "en";
   const months: string[] = [];
   for (let m = riyadhDate().slice(0, 7), i = 0; i < 12; i++, m = prevMonth(m)) months.unshift(m);
   const other = ar ? "en" : "ar";
@@ -62,15 +63,12 @@ export default async function SupervisorCoordinatorsPage({ params, searchParams 
       </header>
       <main className="container-x py-6">
         <CoordinatorsView
-          view={await loadCoordinatorsView(month, ar ? "ar" : "en")}
+          view={state.mode === "month" ? await loadCoordinatorsView(state.month, lang) : undefined}
+          compare={state.mode === "compare" ? await Promise.all(state.range.map((m) => loadCoordinatorsView(m, lang))) : undefined}
           locale={locale}
-          coordinatorId={searchParams.c}
           months={months}
-          href={(q) => {
-            const p = new URLSearchParams({ month: q.month ?? month });
-            if (q.c ?? searchParams.c) p.set("c", (q.c ?? searchParams.c)!);
-            return `${base}?${p.toString()}`;
-          }}
+          base={base}
+          state={state}
         />
       </main>
     </div>

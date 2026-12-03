@@ -1117,10 +1117,21 @@ async function main() {
       for (const [from, to] of commMonths()) {
         const name = `${rep.name} ${from.slice(0, 7)}`;
         try {
-          await ensureSignedIn(page);
-          if (rep.menu) await openMenu(page, rep.menu);
           const pattern = rep.dateFormat ?? config.dateFormat;
-          const file = await exportReport(latest(page), rep, { from: format(from, pattern), to: format(to, pattern), branch: "" }, dir, `${rep.kind}-${from}`);
+          // The report's own way of exporting, then its «alternatives» (each from a freshly opened report).
+          let file;
+          for (const [i, way] of [rep, ...(rep.alternatives ?? []).map((alt) => ({ ...rep, ...alt }))].entries()) {
+            try {
+              await closeOthers(page);
+              await ensureSignedIn(page);
+              if (rep.menu) await openMenu(page, rep.menu);
+              file = await exportReport(latest(page), way, { from: format(from, pattern), to: format(to, pattern), branch: "" }, dir, `${rep.kind}-${from}`);
+              if (i) console.log(`  ${name}: way ${i + 1}`);
+              break;
+            } catch (error) {
+              if (i === (rep.alternatives ?? []).length) throw error;
+            }
+          }
           await closeOthers(page);
           const csv = await toCsv(file, rep);
           const answer = await sendOps(csv.file, { kind: rep.kind, from, to });

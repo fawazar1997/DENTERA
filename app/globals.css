@@ -92,3 +92,41 @@ body {
     transform: none;
   }
 }
+
+/* Printing one part of a page (components/coordinators/PrintButton). */
+@media print {
+  .print-hide {
+    display: none !important;
+  }
+  body:has(.print-target) {
+    background: #fff !important;
+  }
+  .print-chain {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    background: transparent !important;
+  }
+  .print-target th {
+    white-space: normal !important;
+  }
+  .print-target table {
+    font-size: 10px !important;
+  }
+  .print-target {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  .print-target .card {
+    box-shadow: none;
+    border: 1px solid #e5e7eb;
+  }
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+}
