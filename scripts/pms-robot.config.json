@@ -596,22 +596,14 @@
     {
       "name": "dental-treatments",
       "strict": true,
-      "$comment": "Coordinators' dashboard (being set up: discover only). Logs column titles and counts, never patient data.",
+      "$comment": "Coordinators' dashboard: treatment plans created in the month (both branches), one row per service line. Only these columns leave the PMS; the file number as a one-way code.",
       "menu": [
         "Reports",
         "Statistical reports",
         "Dental Treatments Report"
       ],
-      "enabled": false,
+      "enabled": true,
       "range": "month",
-      "look": [
-        {
-          "clickText": "Filters"
-        },
-        {
-          "wait": 1500
-        }
-      ],
       "steps": [
         {
           "clickText": "Filters"
@@ -620,50 +612,82 @@
           "wait": 1500
         },
         {
-          "fill": "#fromDate-txt",
+          "fill": "#dateFrom-txt",
           "value": "{from}"
         },
         {
-          "fill": "#toDate-txt",
+          "fill": "#dateTo-txt",
           "value": "{to}"
         },
         {
-          "clickText": "Apply Filters"
-        },
-        {
-          "wait": 10000
+          "wait": 800
         }
       ],
-      "export": "Excel",
+      "export": "Export Excel",
       "alternatives": [
         {
-          "export": "Excel (Big Table)"
-        },
-        {
-          "export": "Apply Filters (Excel)"
+          "steps": [
+            {
+              "clickText": "Filters"
+            },
+            {
+              "wait": 1500
+            },
+            {
+              "fill": "#dateFrom-txt",
+              "value": "{from}"
+            },
+            {
+              "fill": "#dateTo-txt",
+              "value": "{to}"
+            },
+            {
+              "clickText": "Search"
+            },
+            {
+              "wait": 10000
+            },
+            {
+              "clickText": "Filters"
+            },
+            {
+              "wait": 1500
+            }
+          ],
+          "export": "Export Excel"
         }
       ],
-      "timeout": 90000
+      "timeout": 90000,
+      "kind": "plans",
+      "dateKey": "createddate",
+      "keep": [
+        "treatmentid",
+        "createddate",
+        "createdby",
+        "doctorname",
+        "doctor",
+        "clinic",
+        "planamount",
+        "paidamount",
+        "fileno",
+        "patientfileno"
+      ],
+      "hash": [
+        "fileno",
+        "patientfileno"
+      ]
     },
     {
       "name": "patients-report",
       "strict": true,
-      "$comment": "Coordinators' dashboard (being set up: discover only). Logs column titles and counts, never patient data.",
+      "$comment": "Coordinators' dashboard: patients added in the month (both branches) and their first doctor. Only these columns leave the PMS; the file number as a one-way code.",
       "menu": [
         "Reports",
         "Statistical reports",
         "Patients Report"
       ],
-      "enabled": false,
+      "enabled": true,
       "range": "month",
-      "look": [
-        {
-          "clickText": "Filters"
-        },
-        {
-          "wait": 1500
-        }
-      ],
       "steps": [
         {
           "clickText": "Filters"
@@ -687,15 +711,18 @@
         }
       ],
       "export": "Excel",
-      "alternatives": [
-        {
-          "export": "Excel (Big Table)"
-        },
-        {
-          "export": "Apply Filters (Excel)"
-        }
+      "alternatives": [],
+      "timeout": 90000,
+      "kind": "new-patients",
+      "dateKey": "dateadded",
+      "keep": [
+        "fileno",
+        "dateadded",
+        "firstdoctor"
       ],
-      "timeout": 90000
+      "hash": [
+        "fileno"
+      ]
     }
   ],
   "accounting": {
@@ -1005,8 +1032,6 @@
     "dateFormat": "dd/MM/yyyy"
   },
   "discoverOnly": [
-    "dental-treatments",
-    "patients-report",
-    "appointments"
+    "dental-treatments"
   ]
 }

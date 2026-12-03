@@ -977,7 +977,13 @@ async function main() {
   }
   // Only reports whose export button is known (the rest are still being set up).
   // «enabled: false»: still being set up (discover tries it, scheduled runs skip it).
-  const reports = (config.reports ?? []).filter((r) => r.export && r.enabled !== false && (MODE !== "commissions" || r.kind === "commission-income"));
+  const reports = (config.reports ?? []).filter(
+    (r) =>
+      r.export &&
+      r.enabled !== false &&
+      (MODE !== "commissions" || r.kind === "commission-income") &&
+      (MODE !== "coordinators" || r.kind === "plans" || r.kind === "new-patients")
+  );
   if (!reports.length) {
     log("skipped: reports not configured yet");
     return;
@@ -1004,11 +1010,11 @@ async function main() {
     }
 
     // «appointments»: this year's appointments only (no invoices, no accounting).
-    for (const [from, to] of MODE === "appointments" || MODE === "commissions" ? [] : ranges()) {
+    for (const [from, to] of MODE === "appointments" || MODE === "commissions" || MODE === "coordinators" ? [] : ranges()) {
       const vars = { from: format(from, config.dateFormat), to: format(to, config.dateFormat) };
       for (const rep of reports) {
         // Appointments have their own periods (below).
-        if (rep.kind === "appointments" || rep.kind === "commission-income") continue;
+        if (rep.kind === "appointments" || rep.kind === "commission-income" || rep.kind === "plans" || rep.kind === "new-patients") continue;
         // Installments are a snapshot: once per run, not per month.
         if (rep.snapshot && from !== ranges().at(-1)[0]) continue;
         const name = `${rep.name} ${from.slice(0, 7)}`;
@@ -1046,7 +1052,7 @@ async function main() {
     // The Appointments Report (attendance): the month so far, every night and on «تحديث الآن»
     // (statuses change after the day: a no-show marked the next morning); a backfill takes this
     // year's months. One branch at a time; the site keeps no name, mobile or file number.
-    for (const rep of reports.filter((r) => r.kind === "appointments" && MODE !== "commissions")) {
+    for (const rep of reports.filter((r) => r.kind === "appointments" && MODE !== "commissions" && MODE !== "coordinators")) {
       for (const [from, to] of apptRanges()) {
         for (const branch of rep.branches ?? []) {
           const name = `${rep.name} ${branch} ${from}..${to.slice(8)}`;
@@ -1100,8 +1106,35 @@ async function main() {
         }
       }
     }
+    // The coordinators' dashboard: treatment plans (Dental Treatments Report) and new patients
+    // (Patients Report), both branches together, per month; the file number goes as a one-way code.
+    for (const rep of MODE === "appointments" || MODE === "commissions" ? [] : reports.filter((r) => r.kind === "plans" || r.kind === "new-patients")) {
+      for (const [from, to] of commMonths()) {
+        const name = `${rep.name} ${from.slice(0, 7)}`;
+        try {
+          await ensureSignedIn(page);
+          if (rep.menu) await openMenu(page, rep.menu);
+          const pattern = rep.dateFormat ?? config.dateFormat;
+          const file = await exportReport(latest(page), rep, { from: format(from, pattern), to: format(to, pattern), branch: "" }, dir, `${rep.kind}-${from}`);
+          await closeOthers(page);
+          const csv = await toCsv(file, rep);
+          const answer = await sendOps(csv.file, { kind: rep.kind, from, to });
+          await rm(file, { force: true });
+          const same = csv.count !== null && answer.rows === csv.count && answer.stored === answer.rows;
+          console.log(`check ${name}: rows ${csv.count ?? "?"} sent, ${answer.rows ?? "?"} read, ${answer.stored ?? "?"} stored${answer.plans !== undefined ? ` (${answer.plans} plans)` : ""} — ${same ? "match" : "MISMATCH"}`);
+          if (!same) throw new Error("check mismatch");
+          sent++;
+          RUN.rows += csv.count ?? 0;
+          log(name);
+        } catch (error) {
+          failed++;
+          failedBecause(error, "pms");
+          log(`${name} (${safe(error?.message, 200)})`, false);
+        }
+      }
+    }
     // Microchips Accounting: trial balances and the chart of accounts (and the commissions' materials).
-    const acct = MODE === "appointments" ? { failed: 0, sent: 0 } : await syncAccounting(browser, dir);
+    const acct = MODE === "appointments" || MODE === "coordinators" ? { failed: 0, sent: 0 } : await syncAccounting(browser, dir);
     failed += acct.failed;
     sent += acct.sent;
   } finally {

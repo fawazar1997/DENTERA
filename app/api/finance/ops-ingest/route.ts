@@ -36,7 +36,18 @@ export async function POST(request: NextRequest) {
       const table = readSpreadsheet(new Uint8Array(await file.arrayBuffer()), file.name);
       const month = from.slice(0, 7);
       const inMonth = (d: string) => d >= from && d <= to;
-      const rows = kind === "plans" ? parsePlans(table).filter((p) => inMonth(p.created)) : parseNewPatients(table).filter((p) => inMonth(p.added));
+      // Excel may hold some dates with day and month swapped: a date outside the month whose swap
+      // falls inside it is read swapped (the report was asked for this month only).
+      const fix = (d: string) => {
+        if (inMonth(d)) return d;
+        const [y, m, day] = d.split("-");
+        const swapped = `${y}-${day}-${m}`;
+        return Number(day) <= 12 && inMonth(swapped) ? swapped : d;
+      };
+      const rows =
+        kind === "plans"
+          ? parsePlans(table).map((p) => ({ ...p, created: fix(p.created) })).filter((p) => inMonth(p.created))
+          : parseNewPatients(table).map((p) => ({ ...p, added: fix(p.added) })).filter((p) => inMonth(p.added));
       const stored = await saveMonthRows(kind === "plans" ? "plans" : "newpatients", month, rows);
       const plans = kind === "plans" ? new Set((rows as { id: string }[]).map((r) => r.id)).size : undefined;
       return reply(200, { ok: true, kind, rows: rows.length, stored, plans });
