@@ -620,7 +620,10 @@
           "value": "{to}"
         },
         {
-          "wait": 800
+          "clickText": "Search"
+        },
+        {
+          "wait": 12000
         }
       ],
       "export": "Export Excel",
@@ -645,7 +648,7 @@
               "clickText": "Search"
             },
             {
-              "wait": 10000
+              "wait": 12000
             },
             {
               "clickText": "Filters"
@@ -675,6 +678,9 @@
       "hash": [
         "fileno",
         "patientfileno"
+      ],
+      "valuesOf": [
+        "Clinic"
       ]
     },
     {

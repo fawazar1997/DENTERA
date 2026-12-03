@@ -116,6 +116,8 @@ function commMonths() {
   const y = addDays(riyadh(), -1);
   const out = [];
   if (MODE === "backfill") for (let m = `${y.slice(0, 4)}-01-01`; m < monthStart(y); m = shiftMonth(m, 1)) out.push([m, monthEnd(m)]);
+  // «coordinators»: the two months before as well (their plans' paid amounts keep changing).
+  else if (MODE === "coordinators") for (const k of [-2, -1]) out.push([shiftMonth(monthStart(y), k), monthEnd(shiftMonth(monthStart(y), k))]);
   else if (Number(riyadh().slice(8, 10)) <= 10) {
     const prev = shiftMonth(monthStart(y), -1);
     out.push([prev, monthEnd(prev)]);
@@ -530,7 +532,10 @@ const DETAILED_KEEP = ["invdate", "invseqno", "patientfileno", "patientidnumber"
 async function toCsv(file, rep = {}) {
   try {
     const XLSX = (await import("xlsx")).default;
-    const book = XLSX.read(await readFile(file), { type: "buffer", cellDates: true });
+    const buf = await readFile(file);
+    // A CSV export (e.g. the Dental Treatments Report): its dd/mm/yyyy dates stay text (never read as US dates).
+    const isText = !(buf[0] === 0x50 && buf[1] === 0x4b) && !(buf[0] === 0xd0 && buf[1] === 0xcf) && !/^\s*</.test(buf.subarray(0, 200).toString("utf-8").replace(/^\uFEFF/, ""));
+    const book = XLSX.read(buf, isText ? { type: "buffer", raw: true } : { type: "buffer", cellDates: true });
     const sheet = book.Sheets[book.SheetNames[0]];
     const pad = (n) => String(n).padStart(2, "0");
     const table = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: "" });
@@ -575,7 +580,7 @@ async function toCsv(file, rep = {}) {
  * No, Date…): short, words only, from a fixed list. Anything else (customer,
  * supplier or account names, amounts) is never printed for accounting.
  */
-const TITLE_WORDS = /^(account|accounts|no\.?|number|name|code|id|level|opening|closing|final|balance|balances|transactions|movement|debit|credit|total|totals|date|reference|ref\.?|description|notes|source|status|module|branch|type|nature|parent|month|amount|journal|entry|#|year|specific|payment|method|transaction|count|section|customer|supplier|group|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|مدين|دائن|رصيد|الرصيد|حساب|الحساب|رقم|اسم|تاريخ|التاريخ|البيان|المبلغ|افتتاحي|الافتتاحي|ختامي|الختامي|الحركة|إجمالي|الإجمالي|الفرع|الحالة|القيد|patient|patients|file|appointment|appointments|doctor|doctors|clinic|clinics|chair|chairs|time|start|end|from|to|duration|minutes|mins|hours|visit|visits|new|old|service|services|offer|offers|discount|discounts|gross|net|invoice|invoices|cancel|cancelled|canceled|cancellation|deleted|delete|by|reason|created|booked|booking|attended|attendance|show|never|day|days|schedule|shift|room|user|specialty|speciality|procedure|price|qty|quantity|vat|paid|remaining|category|statistics|percentage|%|morning|evening|period|first|last|arrival|arrived|check|in|out|confirmed|pending|value|before|after|on|of|the|at|and|per|average|avg|rate|working|work|available|occupied|slot|slots|full|mobile|phone|national|nationality|seq|company|sub|desc|sold|age|gender|email|notes|reservation|way|total|grand|single|on|app|leave|technician|added|contacted|contact|actions|actions|old|returning|returned|count|counts|visit|statuses|percent|ratio|clinic|branch|area|resident|city|is|changed|change|modified|updated|update|waiting|inside|wait|left|came|status|arrival|departure|confirm|confirmation|cancelled|canceled|deleted|reschedule|rescheduled|postponed|reminder|sms|whatsapp|insurance|cash|special|case|type|no|show|doctor|room|chair|tax|item|items|release|released|request|requests|warehouse|store|unit|cost|return|returns|returned|lab|labs|material|materials|income|share|collection|collected|received|consumed|issued|qty)$/i;
+const TITLE_WORDS = /^(account|accounts|no\.?|number|name|code|id|level|opening|closing|final|balance|balances|transactions|movement|debit|credit|total|totals|date|reference|ref\.?|description|notes|source|status|module|branch|type|nature|parent|month|amount|journal|entry|#|year|specific|payment|method|transaction|count|section|customer|supplier|group|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|مدين|دائن|رصيد|الرصيد|حساب|الحساب|رقم|اسم|تاريخ|التاريخ|البيان|المبلغ|افتتاحي|الافتتاحي|ختامي|الختامي|الحركة|إجمالي|الإجمالي|الفرع|الحالة|القيد|patient|patients|file|appointment|appointments|doctor|doctors|clinic|clinics|chair|chairs|time|start|end|from|to|duration|minutes|mins|hours|visit|visits|new|old|service|services|offer|offers|discount|discounts|gross|net|invoice|invoices|cancel|cancelled|canceled|cancellation|deleted|delete|by|reason|created|booked|booking|attended|attendance|show|never|day|days|schedule|shift|room|user|specialty|speciality|procedure|price|qty|quantity|vat|paid|remaining|category|statistics|percentage|%|morning|evening|period|first|last|arrival|arrived|check|in|out|confirmed|pending|value|before|after|on|of|the|at|and|per|average|avg|rate|working|work|available|occupied|slot|slots|full|mobile|phone|national|nationality|seq|company|sub|desc|sold|age|gender|email|notes|reservation|way|total|grand|single|on|app|leave|technician|added|contacted|contact|actions|actions|old|returning|returned|count|counts|visit|statuses|percent|ratio|clinic|branch|area|resident|city|is|changed|change|modified|updated|update|waiting|inside|wait|left|came|status|arrival|departure|confirm|confirmation|cancelled|canceled|deleted|reschedule|rescheduled|postponed|reminder|sms|whatsapp|insurance|cash|special|case|type|no|show|doctor|room|chair|tax|item|items|release|released|request|requests|warehouse|store|unit|cost|return|returns|returned|lab|labs|treatment|treatments|plan|plans|material|materials|income|share|collection|collected|received|consumed|issued|qty)$/i;
 const isTitle = (cell) => {
   // «PatientFileNo» reads as «Patient File No» (column names written as one word).
   const words = String(cell ?? "")
