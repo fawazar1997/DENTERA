@@ -300,7 +300,11 @@
         "invoiceno",
         "newold",
         "isconfirmed",
-        "appointmentservice"
+        "appointmentservice",
+        "waitingtime",
+        "timespentinsideclinic",
+        "formattedwaitingtime",
+        "formattedinsidetime"
       ]
     },
     {
@@ -588,6 +592,110 @@
       ],
       "timeout": 90000,
       "kind": "commission-income"
+    },
+    {
+      "name": "dental-treatments",
+      "strict": true,
+      "$comment": "Coordinators' dashboard (being set up: discover only). Logs column titles and counts, never patient data.",
+      "menu": [
+        "Reports",
+        "Statistical reports",
+        "Dental Treatments Report"
+      ],
+      "enabled": false,
+      "range": "month",
+      "look": [
+        {
+          "clickText": "Filters"
+        },
+        {
+          "wait": 1500
+        }
+      ],
+      "steps": [
+        {
+          "clickText": "Filters"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "fill": "#fromDate-txt",
+          "value": "{from}"
+        },
+        {
+          "fill": "#toDate-txt",
+          "value": "{to}"
+        },
+        {
+          "clickText": "Apply Filters"
+        },
+        {
+          "wait": 10000
+        }
+      ],
+      "export": "Excel",
+      "alternatives": [
+        {
+          "export": "Excel (Big Table)"
+        },
+        {
+          "export": "Apply Filters (Excel)"
+        }
+      ],
+      "timeout": 90000
+    },
+    {
+      "name": "patients-report",
+      "strict": true,
+      "$comment": "Coordinators' dashboard (being set up: discover only). Logs column titles and counts, never patient data.",
+      "menu": [
+        "Reports",
+        "Statistical reports",
+        "Patients Report"
+      ],
+      "enabled": false,
+      "range": "month",
+      "look": [
+        {
+          "clickText": "Filters"
+        },
+        {
+          "wait": 1500
+        }
+      ],
+      "steps": [
+        {
+          "clickText": "Filters"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "fill": "#fromDate-txt",
+          "value": "{from}"
+        },
+        {
+          "fill": "#toDate-txt",
+          "value": "{to}"
+        },
+        {
+          "clickText": "Apply Filters"
+        },
+        {
+          "wait": 10000
+        }
+      ],
+      "export": "Excel",
+      "alternatives": [
+        {
+          "export": "Excel (Big Table)"
+        },
+        {
+          "export": "Apply Filters (Excel)"
+        }
+      ],
+      "timeout": 90000
     }
   ],
   "accounting": {
@@ -897,7 +1005,8 @@
     "dateFormat": "dd/MM/yyyy"
   },
   "discoverOnly": [
-    "doctors-income",
-    "released-items"
+    "dental-treatments",
+    "patients-report",
+    "appointments"
   ]
 }
