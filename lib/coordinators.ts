@@ -26,7 +26,7 @@ export type Assignment = {
   to?: string;
 };
 
-export type CoordinatorsFile = { coordinators: Coordinator[]; assignments: Assignment[]; updatedAt?: string };
+export type CoordinatorsFile = { coordinators: Coordinator[]; assignments: Assignment[]; updatedAt?: string; /** The distribution set up from the server's settings (its fingerprint), once. */ seeded?: string };
 
 const PATH = "ops/coordinators.json";
 
@@ -34,7 +34,7 @@ export async function readCoordinators(): Promise<CoordinatorsFile> {
   try {
     const bytes = await readPrivateFile(PATH);
     const saved = bytes ? (JSON.parse(new TextDecoder().decode(bytes)) as Partial<CoordinatorsFile>) : null;
-    return { coordinators: saved?.coordinators ?? [], assignments: saved?.assignments ?? [], updatedAt: saved?.updatedAt };
+    return { coordinators: saved?.coordinators ?? [], assignments: saved?.assignments ?? [], updatedAt: saved?.updatedAt, seeded: saved?.seeded };
   } catch {
     return { coordinators: [], assignments: [] };
   }
@@ -88,7 +88,7 @@ export function overlaps(assignments: Assignment[]): Set<string> {
   return out;
 }
 
-const branchOfText = (v: string): CoordBranch | null =>
+export const branchOfText = (v: string): CoordBranch | null =>
   /فرعين|الفرعين|both|كلا/i.test(v) ? "both" : /خميس|khamis/i.test(v) ? "khamis" : /ابها|أبها|abha/i.test(v) ? "abha" : null;
 const amountOf = (v: string | undefined) => {
   const n = Number(String(v ?? "").replace(/[,\s٬]/g, "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))));
@@ -125,4 +125,27 @@ export function parseDistribution(file: Uint8Array, doctors: Doctor[]): ImportRo
   });
   if (!out.length) throw new Error("format");
   return out;
+}
+
+/**
+ * Puts a distribution in force from a date: each matched doctor's earlier open assignments end the
+ * day before (any starting on or after it are replaced); coordinators are created when new.
+ */
+export function applyDistribution(data: CoordinatorsFile, rows: ImportRow[], from: string): { added: number; unmatched: string[] } {
+  let added = 0;
+  const unmatched: string[] = [];
+  for (const r of rows) {
+    if (!r.doctorId || !r.branch) {
+      unmatched.push(r.doctor);
+      continue;
+    }
+    let coord = data.coordinators.find((c) => c.name.replace(/\s+/g, "") === r.coordinator.replace(/\s+/g, ""));
+    if (!coord) data.coordinators.push((coord = { id: newCoordId(), name: r.coordinator, active: true }));
+    data.assignments = data.assignments
+      .filter((a) => a.doctorId !== r.doctorId || a.from < from)
+      .map((a) => (a.doctorId === r.doctorId && (!a.to || a.to >= from) ? { ...a, to: dayBefore(from) } : a));
+    data.assignments.push({ id: newCoordId(), coordinatorId: coord.id, doctorId: r.doctorId, branch: r.branch, target: r.target, from });
+    added++;
+  }
+  return { added, unmatched };
 }

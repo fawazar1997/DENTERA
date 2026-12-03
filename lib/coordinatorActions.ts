@@ -9,7 +9,7 @@ import { defaultLocale, isLocale, localePath } from "./i18n";
 import { logActivity } from "./activity";
 import { getDoctors } from "./db";
 import {
-  dayBefore,
+  applyDistribution,
   isDay,
   newCoordId,
   parseDistribution,
@@ -114,22 +114,7 @@ export async function importDistributionAction(f: FormData) {
     back(f, "error=format");
   }
   const data = await readCoordinators();
-  let added = 0;
-  const unmatched: string[] = [];
-  for (const r of rows) {
-    if (!r.doctorId || !r.branch) {
-      unmatched.push(r.doctor);
-      continue;
-    }
-    let coord = data.coordinators.find((c) => c.name.replace(/\s+/g, "") === r.coordinator.replace(/\s+/g, ""));
-    if (!coord) data.coordinators.push((coord = { id: newCoordId(), name: r.coordinator, active: true }));
-    // The doctor's earlier assignments: end the day before; any starting on or after this date are replaced.
-    data.assignments = data.assignments
-      .filter((a) => a.doctorId !== r.doctorId || a.from < from)
-      .map((a) => (a.doctorId === r.doctorId && (!a.to || a.to >= from) ? { ...a, to: dayBefore(from) } : a));
-    data.assignments.push({ id: newCoordId(), coordinatorId: coord.id, doctorId: r.doctorId, branch: r.branch, target: r.target, from });
-    added++;
-  }
+  const { added, unmatched } = applyDistribution(data, rows, from);
   await saveCoordinators(data);
   await logActivity(user, SECTION, "import", `${from}: ${added}`);
   done();
