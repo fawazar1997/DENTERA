@@ -47,8 +47,6 @@ const AR = {
   split: (a: number, ar: string, k: number, kr: string) => `الأرقام تشمل الفرعين: أبها ${a} موعداً بإيراد ${ar} ر.س، وخميس مشيط ${k} موعداً بإيراد ${kr} ر.س`,
   partial: (from: string, to: string) => `محسوب من ${from} إلى ${to} حسب التوزيع، والهدف بنسبة هذه الأيام من الشهر`,
   branches: { abha: "أبها", khamis: "خميس مشيط", both: "الفرعين" } as Record<string, string>,
-  unassigned: "أطباء لهم نشاط هذا الشهر بلا منسقة",
-  unassignedHead: ["الطبيب", "المواعيد", "الإيراد ر.س"],
   pending: "تظهر بعد أول جلب لها من النظام",
   missing: { appts: "المواعيد", sales: "المبيعات", plans: "خطط العلاج", newPatients: "المرضى الجدد", wait: "أوقات الانتظار والزيارة" } as Record<string, string>,
   notYet: "بيانات لم تصل بعد لهذا الشهر:",
@@ -98,8 +96,6 @@ const EN: T = {
   split: (a, ar, k, kr) => `Both branches: Abha ${a} appointments, revenue ${ar} SAR; Khamis Mushait ${k} appointments, revenue ${kr} SAR`,
   partial: (from, to) => `Counted from ${from} to ${to} by the assignment; the target is prorated to those days`,
   branches: { abha: "Abha", khamis: "Khamis Mushait", both: "Both branches" },
-  unassigned: "Doctors with activity this month and no coordinator",
-  unassignedHead: ["Doctor", "Appointments", "Revenue (SAR)"],
   pending: "Shown after the first fetch from the system",
   missing: { appts: "appointments", sales: "sales", plans: "treatment plans", newPatients: "new patients", wait: "waiting and visit times" },
   notYet: "Data not in yet for this month:",
@@ -178,35 +174,6 @@ export function CoordinatorsView({
           </nav>
           <Coordinator c={current} t={t} locale={locale} month={view.month} />
         </>
-      )}
-      {view.unassigned.length > 0 && (
-        <details className="card p-4">
-          <summary className="cursor-pointer text-sm font-bold text-ink-800">
-            {t.unassigned} ({view.unassigned.length})
-          </summary>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[22rem] text-sm">
-              <thead>
-                <tr className="text-xs text-ink-500">
-                  {t.unassignedHead.map((h) => (
-                    <th key={h} className="px-2 py-1.5 text-start font-bold">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink-50">
-                {view.unassigned.map((u) => (
-                  <tr key={u.name}>
-                    <td className="px-2 py-1.5 font-semibold text-ink-800">{u.name}</td>
-                    <td className="px-2 py-1.5 tabular-nums">{u.appts}</td>
-                    <td className="px-2 py-1.5 tabular-nums">{n0(u.revenue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
       )}
     </div>
   );

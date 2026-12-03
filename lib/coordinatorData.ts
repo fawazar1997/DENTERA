@@ -45,8 +45,6 @@ export type CoordinatorPerf = {
 export type CoordinatorsView = {
   month: string;
   coordinators: CoordinatorPerf[];
-  /** Doctors with activity in the month and no coordinator for it. */
-  unassigned: { name: string; appts: number; revenue: number }[];
   has: { appts: boolean; sales: boolean; plans: boolean; newPatients: boolean; wait: boolean };
 };
 
@@ -109,7 +107,6 @@ export async function loadCoordinatorsView(month: string, locale: Locale): Promi
   }
 
   const coordinators: CoordinatorPerf[] = [];
-  const covered = new Set<string>();
   const daysInMonth = Number(monthEnd(month).slice(8));
   for (const c of setup.coordinators) {
     const list: DoctorPerf[] = [];
@@ -118,7 +115,6 @@ export async function loadCoordinatorsView(month: string, locale: Locale): Promi
       if (!span) continue;
       const doc = byId.get(a.doctorId);
       const inSpan = (day: string) => day >= span.from && day <= span.to;
-      covered.add(a.doctorId);
       // Appointments
       const my = appts.filter((x) => idOf(x.doctor) === a.doctorId && inScope(a.branch, x.branch) && inSpan(x.at.slice(0, 10)));
       const st = (re: RegExp) => my.filter((x) => re.test(x.status)).length;
@@ -203,27 +199,9 @@ export async function loadCoordinatorsView(month: string, locale: Locale): Promi
     });
   }
 
-  // Doctors seen or billed this month with no coordinator for it.
-  const loose = new Map<string, { appts: number; revenue: number }>();
-  for (const x of appts) {
-    const id = idOf(x.doctor);
-    if (!id || covered.has(id)) continue;
-    (loose.get(id) ?? loose.set(id, { appts: 0, revenue: 0 }).get(id)!).appts++;
-  }
-  for (const l of lines?.lines ?? []) {
-    const id = idOf(l.doctor);
-    if (!id || covered.has(id) || l.branch === "lab" || l.cancelled) continue;
-    (loose.get(id) ?? loose.set(id, { appts: 0, revenue: 0 }).get(id)!).revenue += l.net;
-  }
-  const unassigned = [...loose.entries()]
-    .map(([id, v]) => ({ name: byId.get(id) ? (locale === "ar" ? byId.get(id)!.nameAr : byId.get(id)!.nameEn) : id, appts: v.appts, revenue: r2(v.revenue) }))
-    .filter((x) => x.appts > 0 || x.revenue > 0)
-    .sort((a, b) => b.revenue - a.revenue);
-
   return {
     month,
     coordinators,
-    unassigned,
     has: { appts: appts.length > 0, sales: Boolean(lines?.lines.length), plans: Boolean(plans), newPatients: Boolean(newPatients), wait: appts.some((a) => typeof a.waitMin === "number") },
   };
 }

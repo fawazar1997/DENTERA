@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ingestKeyOk } from "@/lib/finance";
 import { readSpreadsheet } from "@/lib/spreadsheet";
 import { parseAppointments, saveAppointments } from "@/lib/opsAppointments";
+import { parseNewPatients, parsePlans, saveMonthRows } from "@/lib/opsPlans";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -28,6 +29,22 @@ export async function POST(request: NextRequest) {
   const branch = String(form.get("branch") ?? "").toLowerCase();
   const from = String(form.get("from") ?? "");
   const to = String(form.get("to") ?? "");
+  // Treatment plans and new patients (both branches together): one month at a time, replaced whole.
+  if (kind === "plans" || kind === "new-patients") {
+    if (!ISO.test(from) || !ISO.test(to) || from > to || from.slice(0, 7) !== to.slice(0, 7)) return reply(400, { ok: false, error: "fields" });
+    try {
+      const table = readSpreadsheet(new Uint8Array(await file.arrayBuffer()), file.name);
+      const month = from.slice(0, 7);
+      const inMonth = (d: string) => d >= from && d <= to;
+      const rows = kind === "plans" ? parsePlans(table).filter((p) => inMonth(p.created)) : parseNewPatients(table).filter((p) => inMonth(p.added));
+      const stored = await saveMonthRows(kind === "plans" ? "plans" : "newpatients", month, rows);
+      const plans = kind === "plans" ? new Set((rows as { id: string }[]).map((r) => r.id)).size : undefined;
+      return reply(200, { ok: true, kind, rows: rows.length, stored, plans });
+    } catch (error) {
+      console.error("ops: ingest failed", error);
+      return reply(500, { ok: false });
+    }
+  }
   if (kind !== "appointments") return reply(400, { ok: false, error: "kind" });
   if ((branch !== "abha" && branch !== "khamis") || !ISO.test(from) || !ISO.test(to) || from > to) return reply(400, { ok: false, error: "fields" });
   try {
