@@ -298,6 +298,7 @@ export const dictionaries = {
       hintCareers: "Job applications from the website: screening, stages, analytics and exclusion.",
       hintFinance: "Daily revenue, targets, collections, invoices and doctors, from the clinic system.",
       hintOperations: "New and returning patients, attendance, productivity per chair and per working day, and discounts.",
+      hintCoordinators: "Each booking coordinator's doctors by period, and their monthly performance.",
       hintCommissions: "Each doctor's monthly commission, calculated from the clinic system, approved, paid, and a private link per doctor.",
       hintDoctors: "Add a doctor, or edit their photo, title, CV, branches and hours.",
       hintDepartments: "The clinic's departments, their icons and descriptions.",
@@ -490,6 +491,7 @@ export const dictionaries = {
       finance: "Financial performance",
       operations: "Operating performance",
       commissions: "Doctors' commissions",
+      coordinators: "Coordinators",
       pricesSubtitle:
         "The clinic's internal price list for staff. It's kept private (not on the website) and opened only through its private link.",
       pricesLinkHint:
@@ -965,6 +967,7 @@ export const dictionaries = {
       hintCareers: "طلبات التوظيف من الموقع: فرز ومراحل وتحليل واستبعاد.",
       hintFinance: "الإيراد اليومي والمستهدف والتحصيل والفواتير والأطباء، من نظام العيادة.",
       hintOperations: "المرضى الجدد والعائدون، والحضور، والإنتاجية لكل كرسي ولكل يوم عمل، والخصومات.",
+      hintCoordinators: "توزيع الأطباء على منسقات الحجوزات حسب الفترة، ولوحة أدائهم الشهرية.",
       hintCommissions: "نسبة كل طبيب شهريًا، تُحسب من نظام العيادة، ثم الاعتماد والصرف، ورابط خاص لكل طبيب.",
       hintDoctors: "إضافة طبيب، أو تعديل صورته ولقبه وسيرته وفروعه وأوقاته.",
       hintDepartments: "أقسام العيادة وأيقوناتها ونصوصها.",
@@ -1151,6 +1154,7 @@ export const dictionaries = {
       finance: "الأداء المالي",
       operations: "الأداء التشغيلي",
       commissions: "نسب الأطباء",
+      coordinators: "المنسقات",
       pricesSubtitle:
         "قائمة الأسعار الداخلية للموظفين. محفوظة بشكل خاص (لا تظهر في الموقع) وتُفتح فقط عبر رابطها الخاص.",
       pricesLinkHint:

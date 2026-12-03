@@ -20,3 +20,8 @@ export const loadCommissionsView = unstable_cache(
   ["finance-view", "commissions"],
   options
 );
+export const loadCoordinatorsView = unstable_cache(
+  async (month: string, locale: "ar" | "en") => (await import("./coordinatorData")).loadCoordinatorsView(month, locale),
+  ["finance-view", "coordinators"],
+  options
+);

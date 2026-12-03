@@ -29,6 +29,8 @@ export default function robots(): MetadataRoute.Robots {
         "/en/doctor-days/",
         "/doctor/",
         "/en/doctor/",
+        "/coordinators/",
+        "/en/coordinators/",
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,

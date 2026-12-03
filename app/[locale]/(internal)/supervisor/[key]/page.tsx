@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   BookUser,
   CalendarCheck,
   ExternalLink,
@@ -60,6 +61,7 @@ export default async function SupervisorHomePage({ params }: { params: { locale:
   const cards: Card[] = [
     { href: `/bookings/${params.key}`, title: dict.admin.bookings, hint: t.bookingsHint, icon: CalendarCheck },
     { href: `/forms/${params.key}`, title: dict.admin.formsArchive, hint: t.formsHint, icon: FolderOpen },
+    { href: `/coordinators/${params.key}`, title: t.coordinatorsTitle, hint: t.coordinatorsHint, icon: BarChart3 },
     // When Control Panel → Supervisor link allows it.
     ...(settings.supervisorCanEditHours !== false ? [{ href: `/doctor-days/${params.key}`, title: t.hoursTitle, hint: t.hoursHint, icon: Stethoscope }] : []),
   ];

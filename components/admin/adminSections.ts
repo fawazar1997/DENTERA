@@ -20,6 +20,7 @@ import { Activity,
   Stethoscope,
   Tag,
   Type,
+  Users,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { RiyalIcon } from "@/components/RiyalIcon";
@@ -60,6 +61,7 @@ export const ADMIN_SECTION_GROUPS: AdminSectionGroup[] = [
       { path: "/bookings", label: "bookings", hint: "hintBookings", icon: CalendarCheck },
       { path: "/directory", label: "directory", hint: "hintDirectory", icon: BookUser },
       { path: "/prices", label: "prices", hint: "hintPrices", icon: RiyalIcon },
+      { path: "/coordinators", label: "coordinators", hint: "hintCoordinators", icon: Users },
     ],
   },
   {

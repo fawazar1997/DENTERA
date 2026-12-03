@@ -30,6 +30,9 @@ export type StoredAppt = {
   source: string;
   type: string;
   hasInvoice: boolean;
+  /** Minutes waited before going in, and minutes inside the clinic (when the report gives them). */
+  waitMin?: number;
+  insideMin?: number;
 };
 
 const key = (s: unknown) => String(s ?? "").toLowerCase().replace(/[\s_.\-/()]+/g, "");
@@ -47,6 +50,16 @@ export function stateOf(status: string, hasInvoice: boolean): ApptState {
   if (/^yes$|arriv|attend|inside|left|surgical|emergenc|check.?in|done|complet|حضر|وصل|داخل|غادر|طوارئ/.test(t)) return "attended";
   if (hasInvoice) return "attended";
   return "open";
+}
+
+/** «00:26 Minutes», «01:05», «26» → minutes (null when empty or unreadable). */
+export function minutesOf(raw: unknown): number | null {
+  const s = String(raw ?? "").trim();
+  if (!s) return null;
+  const hm = s.match(/(\d{1,3}):(\d{2})/);
+  if (hm) return Number(hm[1]) * 60 + Number(hm[2]);
+  const n = s.match(/^\d+(\.\d+)?/);
+  return n ? Math.round(Number(n[0])) : null;
 }
 
 const time = (raw: string) => {
@@ -77,6 +90,8 @@ export function parseAppointments(table: string[][], branch: OpsBranch): StoredA
     source: col("appointmentsource"),
     type: col("appointmenttype"),
     invoice: col("invoiceno"),
+    wait: col("waitingtime", "formattedwaitingtime"),
+    inside: col("timespentinsideclinic", "formattedinsidetime", "insidetime"),
   };
   const body = table.slice(at + 1);
   const order = detectOrder(body.map((r) => r[c.date] ?? ""));
@@ -103,6 +118,8 @@ export function parseAppointments(table: string[][], branch: OpsBranch): StoredA
       source: String(r[c.source] ?? "").trim().slice(0, 40),
       type: String(r[c.type] ?? "").trim().slice(0, 40),
       hasInvoice,
+      ...(c.wait >= 0 && minutesOf(r[c.wait]) !== null ? { waitMin: minutesOf(r[c.wait])! } : {}),
+      ...(c.inside >= 0 && minutesOf(r[c.inside]) !== null ? { insideMin: minutesOf(r[c.inside])! } : {}),
     });
   }
   return out;
