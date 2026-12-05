@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, Upload } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, Sparkles, Upload } from "lucide-react";
+import type { Post } from "@/lib/imaging/types";
+import { PostComposer } from "./posts/PostComposer";
+import { OPEN_POST } from "./posts/PostsList";
 import type { AppContext } from "./ImagingApp";
 import type { PatientContext } from "./PatientPage";
 import { pickFiles, uploadBatch } from "./photos/upload";
@@ -10,7 +13,13 @@ import { useToast } from "./ui";
 /** The patient page's top actions: «رفع صور» (photos / X-rays / scans) and, later, posts and reports. */
 export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: AppContext; extra?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [composer, setComposer] = useState<{ post?: Post } | null>(null);
   const toast = useToast();
+  useEffect(() => {
+    const openPost = (e: Event) => setComposer({ post: (e as CustomEvent<Post>).detail });
+    window.addEventListener(OPEN_POST, openPost);
+    return () => window.removeEventListener(OPEN_POST, openPost);
+  }, []);
   const go = async (accept: string, only?: "photo" | "xray") => {
     setOpen(false);
     if (!ctx.visit) return toast("أضف زيارة أولاً.", "error");
@@ -43,7 +52,12 @@ export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: A
           </span>
         )}
       </span>
+      <button className="im-btn" style={{ borderRadius: 999 }} onClick={() => setComposer({})}>
+        <Sparkles className="h-4 w-4" />
+        إنشاء منشور
+      </button>
       {extra}
+      {composer && <PostComposer ctx={ctx} app={app} post={composer.post} onClose={() => setComposer(null)} />}
     </>
   );
 }

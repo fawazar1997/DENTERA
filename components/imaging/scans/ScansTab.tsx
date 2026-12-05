@@ -149,7 +149,9 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([stl.slice().buffer as ArrayBuffer], { type: "model/stl" }));
     a.download = f.fileName.replace(/\.drc$/i, "") + ".stl";
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const exportPng = () => {
@@ -158,7 +160,9 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
     const a = document.createElement("a");
     a.href = url;
     a.download = `مسح-${ctx.patient.fileNo}-${ctx.visit?.date}.png`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
   };
 
   const empty = allScans.length === 0 && !pending.length && !myJobs.length;
