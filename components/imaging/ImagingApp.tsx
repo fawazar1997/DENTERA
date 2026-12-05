@@ -16,7 +16,7 @@ type Route = { p?: string; v?: string; t: VisitTab };
 const readRoute = (): Route => {
   const q = new URLSearchParams(window.location.search);
   const t = q.get("t") as VisitTab | null;
-  return { p: q.get("p") ?? undefined, v: q.get("v") ?? undefined, t: t && ["files", "slots", "xrays", "scans", "ceph"].includes(t) ? t : "slots" };
+  return { p: q.get("p") ?? undefined, v: q.get("v") ?? undefined, t: t && ["files", "slots", "xrays", "scans"].includes(t) ? t : "slots" };
 };
 
 /** Dentera Imaging: the app shell (top bar, patient list, patient page). */

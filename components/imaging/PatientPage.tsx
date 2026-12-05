@@ -15,7 +15,7 @@ export const VISIT_TABS: { id: VisitTab; name: string }[] = [
   { id: "slots", name: "الخانات" },
   { id: "xrays", name: "الأشعة" },
   { id: "scans", name: "المسح ثلاثي الأبعاد" },
-  { id: "ceph", name: "التحليل" },
+  // «التحليل» (ceph analysis) is postponed; its geometry is in lib/imaging/ceph and tested.
 ];
 
 /** "14 شهراً" between two YYYY-MM-DD dates. */
