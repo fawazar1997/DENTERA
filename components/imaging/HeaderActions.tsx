@@ -1,0 +1,47 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronDown, Upload } from "lucide-react";
+import type { AppContext } from "./ImagingApp";
+import type { PatientContext } from "./PatientPage";
+import { pickFiles, uploadBatch } from "./photos/upload";
+import { useToast } from "./ui";
+
+/** The patient page's top actions: «رفع صور» (photos / X-rays / scans) and, later, posts and reports. */
+export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: AppContext; extra?: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const toast = useToast();
+  const go = async (accept: string, only?: "photo" | "xray") => {
+    setOpen(false);
+    if (!ctx.visit) return toast("أضف زيارة أولاً.", "error");
+    const files = await pickFiles(accept, true);
+    if (!files.length) return;
+    const sorted = await uploadBatch(files, ctx, app, only);
+    toast(`أُضيف ${sorted.length} ملف إلى قائمة الرفع.`);
+  };
+  return (
+    <>
+      <span className="relative">
+        <button className="im-btn im-btn-primary im-btn-sm" onClick={() => setOpen((x) => !x)} aria-haspopup="menu" aria-expanded={open}>
+          <Upload className="h-4 w-4" />
+          رفع صور
+          <ChevronDown className="h-3.5 w-3.5" />
+        </button>
+        {open && (
+          <span role="menu" className="im-card absolute end-0 top-11 z-30 flex w-44 flex-col p-1 shadow-xl" onMouseLeave={() => setOpen(false)}>
+            <button role="menuitem" className="rounded-lg px-3 py-2 text-start text-sm hover:bg-[var(--im-surface-2)]" onClick={() => void go("image/*", "photo")}>
+              صور
+            </button>
+            <button role="menuitem" className="rounded-lg px-3 py-2 text-start text-sm hover:bg-[var(--im-surface-2)]" onClick={() => void go("image/*", "xray")}>
+              أشعة
+            </button>
+            <button role="menuitem" className="rounded-lg px-3 py-2 text-start text-sm hover:bg-[var(--im-surface-2)]" onClick={() => void go(".stl,.ply,.obj")}>
+              مسح ثلاثي الأبعاد
+            </button>
+          </span>
+        )}
+      </span>
+      {extra}
+    </>
+  );
+}

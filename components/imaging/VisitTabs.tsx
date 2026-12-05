@@ -3,17 +3,13 @@
 import type { ReactNode } from "react";
 import type { AppContext } from "./ImagingApp";
 import type { PatientContext, VisitTab } from "./PatientPage";
+import { FilesTab, SlotsTab, XraysTab } from "./photos/Slots";
 
-/** One visit tab (the pages fill in phase by phase). */
+/** One visit tab. */
 export function VisitTabs({ tab, ctx, app }: { tab: VisitTab; ctx: PatientContext; app: AppContext }): ReactNode {
-  void app;
-  void ctx;
-  const empty: Record<VisitTab, string> = {
-    files: "كل ملفات الزيارة تظهر هنا.",
-    slots: "خانات الصور التسع لهذه الزيارة.",
-    xrays: "البانوراما والسيفالومتري.",
-    scans: "المسح ثلاثي الأبعاد.",
-    ceph: "التحليل السيفالومتري.",
-  };
+  if (tab === "slots") return <SlotsTab ctx={ctx} app={app} />;
+  if (tab === "xrays") return <XraysTab ctx={ctx} app={app} />;
+  if (tab === "files") return <FilesTab ctx={ctx} app={app} />;
+  const empty: Record<VisitTab, string> = { files: "", slots: "", xrays: "", scans: "المسح ثلاثي الأبعاد.", ceph: "التحليل السيفالومتري." };
   return <div className="im-card im-muted p-8 text-center text-sm">{empty[tab]}</div>;
 }

@@ -10,7 +10,7 @@ import { PatientList } from "./PatientList";
 import { PatientForm } from "./PatientForm";
 import { PatientPage, type PatientContext, type VisitTab } from "./PatientPage";
 
-export type AppContext = { repo: Repo; queue: UploadQueue; me: Me; linkKey: string };
+export type AppContext = { repo: Repo; queue: UploadQueue; me: Me; linkKey: string; pending: QueueState["items"] };
 
 type Route = { p?: string; v?: string; t: VisitTab };
 const readRoute = (): Route => {
@@ -47,7 +47,7 @@ function Shell({ linkKey, local, renderTab, renderActions }: Parameters<typeof I
   const [creating, setCreating] = useState(false);
   const [hide, setHide] = useState(false);
   const [online, setOnline] = useState(true);
-  const [q, setQ] = useState<QueueState>({ waiting: 0, failed: 0 });
+  const [q, setQ] = useState<QueueState>({ waiting: 0, failed: 0, items: [] });
   const [filesVersion, setFilesVersion] = useState(0);
 
   const navigate = useCallback((to: Partial<Route>, replace = false) => {
@@ -149,7 +149,7 @@ function Shell({ linkKey, local, renderTab, renderActions }: Parameters<typeof I
         </div>
       </div>
     );
-  const app: AppContext | null = me ? { repo, queue, me, linkKey } : null;
+  const app: AppContext | null = me ? { repo, queue, me, linkKey, pending: q.items } : null;
 
   const list = (
     <PatientList

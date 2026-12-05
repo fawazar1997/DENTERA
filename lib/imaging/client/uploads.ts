@@ -7,7 +7,8 @@ import type { StoredFile } from "../types";
 import { imagingDb, type QueuedUpload } from "./db";
 import { RepoError, type NewFile, type Repo } from "./repo";
 
-export type QueueState = { waiting: number; sending?: { name: string; progress: number }; failed: number };
+export type PendingItem = { id: string; meta: QueuedUpload["meta"]; thumb?: Blob; progress: number; state: QueuedUpload["state"] };
+export type QueueState = { waiting: number; sending?: { name: string; progress: number }; failed: number; items: PendingItem[] };
 type Listener = (s: QueueState) => void;
 type DoneListener = (file: StoredFile, item: QueuedUpload) => void;
 
@@ -15,7 +16,7 @@ export class UploadQueue {
   private listeners = new Set<Listener>();
   private doneListeners = new Set<DoneListener>();
   private running = false;
-  private current?: { name: string; progress: number };
+  private current?: { id: string; name: string; progress: number };
   private db = imagingDb();
 
   constructor(private repo: Repo, private key: string) {
@@ -37,7 +38,12 @@ export class UploadQueue {
 
   private async emit() {
     const items = await this.db.uploads.where("key").equals(this.key).toArray();
-    const s: QueueState = { waiting: items.filter((i) => i.state !== "failed").length, failed: items.filter((i) => i.state === "failed").length, sending: this.current };
+    const s: QueueState = {
+      waiting: items.filter((i) => i.state !== "failed").length,
+      failed: items.filter((i) => i.state === "failed").length,
+      sending: this.current,
+      items: items.map((i) => ({ id: i.id, meta: i.meta, thumb: i.thumb, state: i.state, progress: this.current?.id === i.id ? this.current.progress : i.blob.size ? i.sent / i.blob.size : 0 })),
+    };
     this.listeners.forEach((l) => l(s));
   }
 
@@ -78,7 +84,7 @@ export class UploadQueue {
 
   /** False: the connection is gone (the rest waits for it). */
   private async send(item: QueuedUpload): Promise<boolean> {
-    this.current = { name: item.meta.name, progress: 0 };
+    this.current = { id: item.id, name: item.meta.name, progress: 0 };
     await this.db.uploads.update(item.id, { state: "sending" });
     await this.emit();
     try {
@@ -93,8 +99,8 @@ export class UploadQueue {
         item.blob,
         item.sent,
         (sent) => {
-          this.current = { name: item.meta.name, progress: item.blob.size ? sent / item.blob.size : 1 };
-          if (sent - last > 1024 * 1024 || sent === item.blob.size) {
+          this.current = { id: item.id, name: item.meta.name, progress: item.blob.size ? sent / item.blob.size : 1 };
+          if (sent - last > 256 * 1024 || sent === item.blob.size) {
             last = sent;
             void this.db.uploads.update(item.id, { sent });
             void this.emit();
