@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, Sparkles, Upload } from "lucide-react";
+import { ChevronDown, FileText, Sparkles, Upload } from "lucide-react";
+import { ReportModal } from "./report/ReportModal";
 import type { Post } from "@/lib/imaging/types";
 import { PostComposer } from "./posts/PostComposer";
 import { OPEN_POST } from "./posts/PostsList";
@@ -14,6 +15,7 @@ import { useToast } from "./ui";
 export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: AppContext; extra?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [composer, setComposer] = useState<{ post?: Post } | null>(null);
+  const [report, setReport] = useState(false);
   const toast = useToast();
   useEffect(() => {
     const openPost = (e: Event) => setComposer({ post: (e as CustomEvent<Post>).detail });
@@ -56,7 +58,12 @@ export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: A
         <Sparkles className="h-4 w-4" />
         إنشاء منشور
       </button>
+      <button className="im-btn" style={{ borderRadius: 999 }} onClick={() => setReport(true)}>
+        <FileText className="h-4 w-4" />
+        تقرير PDF
+      </button>
       {extra}
+      {report && <ReportModal ctx={ctx} app={app} onClose={() => setReport(false)} />}
       {composer && <PostComposer ctx={ctx} app={app} post={composer.post} onClose={() => setComposer(null)} />}
     </>
   );
