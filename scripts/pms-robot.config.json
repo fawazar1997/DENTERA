@@ -596,13 +596,13 @@
     {
       "name": "dental-treatments",
       "strict": true,
-      "$comment": "Coordinators' dashboard: treatment plans created in the month (both branches), one row per service line. Only these columns leave the PMS; the file number as a one-way code.",
+      "$comment": "Coordinators' dashboard: treatment plans created in the month (both branches), one row per service line. Only these columns leave the PMS; the file number as a one-way code. Paused for now (the coordinators dashboard is paused); «coordinators» mode still fetches on request.",
       "menu": [
         "Reports",
         "Statistical reports",
         "Dental Treatments Report"
       ],
-      "enabled": true,
+      "enabled": false,
       "range": "month",
       "steps": [
         {
@@ -686,13 +686,13 @@
     {
       "name": "patients-report",
       "strict": true,
-      "$comment": "Coordinators' dashboard: patients added in the month (both branches) and their first doctor. Only these columns leave the PMS; the file number as a one-way code.",
+      "$comment": "Coordinators' dashboard: patients added in the month (both branches) and their first doctor. Only these columns leave the PMS; the file number as a one-way code. Paused for now (the coordinators dashboard is paused); «coordinators» mode still fetches on request.",
       "menu": [
         "Reports",
         "Statistical reports",
         "Patients Report"
       ],
-      "enabled": true,
+      "enabled": false,
       "range": "month",
       "steps": [
         {

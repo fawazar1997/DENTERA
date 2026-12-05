@@ -1,3 +1,4 @@
+import { COORDINATORS_PAUSED } from "@/lib/features";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Plus, UserPlus } from "lucide-react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
@@ -50,6 +51,11 @@ export default async function CoordinatorsPage({ params, searchParams }: { param
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-extrabold text-ink-950">{ar ? "المنسقات" : "Coordinators"}</h1>
+          {COORDINATORS_PAUSED && (
+            <p className="mt-2 inline-block rounded-lg bg-accent-100 px-3 py-1 text-sm font-bold text-ink-900">
+              {ar ? "موقوف مؤقتاً: مخفي من القائمة ورابط المشرف، والروبوت لا يجلب بياناته. البيانات محفوظة." : "Paused for now: hidden from the menu and the supervisor link, and the robot doesn't fetch its data. The data is kept."}
+            </p>
+          )}
           <p className="mt-1 max-w-3xl text-ink-500">
             {ar
               ? "أداء أطباء كل منسقة حجوزات شهريًا: المواعيد والحضور، والمبيعات مقابل الهدف، وخطط العلاج، والمرضى الجدد — حسب توزيع الأطباء على المنسقات في كل فترة. تظهر اللوحة نفسها في رابط المشرف."

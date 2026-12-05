@@ -24,6 +24,7 @@ import { Activity,
   Users,
 } from "lucide-react";
 import type { ComponentType } from "react";
+import { COORDINATORS_PAUSED } from "@/lib/features";
 import { RiyalIcon } from "@/components/RiyalIcon";
 import type { Dictionary } from "@/lib/dictionaries";
 
@@ -62,7 +63,8 @@ export const ADMIN_SECTION_GROUPS: AdminSectionGroup[] = [
       { path: "/bookings", label: "bookings", hint: "hintBookings", icon: CalendarCheck },
       { path: "/directory", label: "directory", hint: "hintDirectory", icon: BookUser },
       { path: "/prices", label: "prices", hint: "hintPrices", icon: RiyalIcon },
-      { path: "/coordinators", label: "coordinators", hint: "hintCoordinators", icon: Users },
+      // Paused for now (lib/features.ts): the page stays reachable by its address.
+      ...(COORDINATORS_PAUSED ? [] : [{ path: "/coordinators", label: "coordinators" as const, hint: "hintCoordinators" as const, icon: Users }]),
     ],
   },
   {

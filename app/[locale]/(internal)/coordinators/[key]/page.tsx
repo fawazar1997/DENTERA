@@ -1,3 +1,4 @@
+import { COORDINATORS_PAUSED } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -26,7 +27,7 @@ const prevMonth = (month: string) => {
 /** The coordinators' monthly performance through the supervisor link (read-only). A wrong key gets a 404. */
 export default async function SupervisorCoordinatorsPage({ params, searchParams }: { params: { locale: string; key: string }; searchParams: Record<string, string | undefined> }) {
   const locale: Locale = isLocale(params.locale) ? params.locale : defaultLocale;
-  if ((await bookingsRole(params.key)) !== "supervisor") notFound();
+  if (COORDINATORS_PAUSED || (await bookingsRole(params.key)) !== "supervisor") notFound();
   const t = supervisorText(locale);
   const ar = locale === "ar";
   const base = localePath(locale, `/coordinators/${params.key}`);

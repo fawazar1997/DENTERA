@@ -985,7 +985,8 @@ async function main() {
   const reports = (config.reports ?? []).filter(
     (r) =>
       r.export &&
-      r.enabled !== false &&
+      // The coordinators' reports, paused in scheduled runs, still run in «coordinators» mode.
+      (r.enabled !== false || (MODE === "coordinators" && (r.kind === "plans" || r.kind === "new-patients"))) &&
       (MODE !== "commissions" || r.kind === "commission-income") &&
       (MODE !== "coordinators" || r.kind === "plans" || r.kind === "new-patients")
   );
