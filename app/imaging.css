@@ -1,0 +1,100 @@
+/* Dentera Imaging (ملف التصوير): its own brand (maroon) and font, scoped to .im-root. */
+
+@font-face { font-family: "Expo Arabic"; font-weight: 300; font-display: swap; src: url("/fonts/expo-arabic/ExpoArabic-Light.woff2") format("woff2"), url("/fonts/expo-arabic/ExpoArabic-Light.ttf") format("truetype"); }
+@font-face { font-family: "Expo Arabic"; font-weight: 400; font-display: swap; src: url("/fonts/expo-arabic/ExpoArabic-Book.woff2") format("woff2"), url("/fonts/expo-arabic/ExpoArabic-Book.ttf") format("truetype"); }
+@font-face { font-family: "Expo Arabic"; font-weight: 500; font-display: swap; src: url("/fonts/expo-arabic/ExpoArabic-Medium.woff2") format("woff2"), url("/fonts/expo-arabic/ExpoArabic-Medium.ttf") format("truetype"); }
+@font-face { font-family: "Expo Arabic"; font-weight: 600; font-display: swap; src: url("/fonts/expo-arabic/ExpoArabic-SemiBold.woff2") format("woff2"), url("/fonts/expo-arabic/ExpoArabic-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "Expo Arabic"; font-weight: 700; font-display: swap; src: url("/fonts/expo-arabic/ExpoArabic-Bold.woff2") format("woff2"), url("/fonts/expo-arabic/ExpoArabic-Bold.ttf") format("truetype"); }
+@font-face { font-family: "Expo Arabic"; font-weight: 800; font-display: swap; src: url("/fonts/expo-arabic/ExpoArabic-Black.woff2") format("woff2"), url("/fonts/expo-arabic/ExpoArabic-Black.ttf") format("truetype"); }
+
+.im-root {
+  --im-brand: #5e0b09;
+  --im-brand-hover: #7a1512;
+  --im-brand-text: #5e0b09;
+  --im-brand-soft: #f6e9e7;
+  --im-on-brand: #ffffff;
+  --im-bg: #f5f2ef;
+  --im-surface: #ffffff;
+  --im-surface-2: #efeae6;
+  --im-line: #e3dcd6;
+  --im-ink: #241c19;
+  --im-ink-2: #5c524d;
+  --im-muted: #877c76;
+  --im-good: #2f7d4f;
+  --im-good-soft: #e3f1e8;
+  --im-warn: #a8670f;
+  --im-warn-soft: #fbeedb;
+  --im-bad: #b3261e;
+  --im-bad-soft: #f9e3e1;
+  --im-slot: #b9aea7;
+  --im-font: "Expo Arabic", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  font-family: var(--im-font);
+  background: var(--im-bg);
+  color: var(--im-ink);
+  min-height: 100vh;
+  font-variant-numeric: lining-nums;
+}
+@media (prefers-color-scheme: dark) {
+  .im-root {
+    --im-brand: #8a1c17;
+    --im-brand-hover: #a3241e;
+    --im-brand-text: #e7a29c;
+    --im-brand-soft: #3a1e1b;
+    --im-bg: #161211;
+    --im-surface: #201a18;
+    --im-surface-2: #2a2321;
+    --im-line: #3a312d;
+    --im-ink: #f3ece8;
+    --im-ink-2: #cbc0ba;
+    --im-muted: #998d87;
+    --im-good: #6cc58e;
+    --im-good-soft: #1b3324;
+    --im-warn: #e5a54b;
+    --im-warn-soft: #3a2b14;
+    --im-bad: #f08a80;
+    --im-bad-soft: #3d1c19;
+    --im-slot: #6f6460;
+  }
+}
+.im-root :focus-visible { outline: 2px solid var(--im-brand-text); outline-offset: 2px; }
+.im-card { background: var(--im-surface); border: 1px solid var(--im-line); border-radius: 14px; }
+.im-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  min-height: 44px; padding: 0 1rem; border-radius: 10px; font-weight: 600; font-size: 0.9rem;
+  border: 1px solid var(--im-line); background: var(--im-surface); color: var(--im-ink);
+  transition: background 0.15s, border-color 0.15s;
+}
+.im-btn:hover { background: var(--im-surface-2); }
+.im-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.im-btn-primary { background: var(--im-brand); border-color: var(--im-brand); color: var(--im-on-brand); }
+.im-btn-primary:hover { background: var(--im-brand-hover); }
+.im-btn-danger { color: var(--im-bad); }
+.im-btn-sm { min-height: 36px; padding: 0 0.7rem; font-size: 0.82rem; }
+.im-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  border-radius: 10px; color: var(--im-ink-2); flex-shrink: 0;
+}
+.im-icon-btn:hover { background: var(--im-surface-2); color: var(--im-ink); }
+.im-input {
+  width: 100%; min-height: 44px; padding: 0.5rem 0.75rem; border-radius: 10px;
+  border: 1px solid var(--im-line); background: var(--im-surface); color: var(--im-ink); font-size: 0.95rem;
+}
+.im-input:focus { outline: none; border-color: var(--im-brand-text); box-shadow: 0 0 0 3px var(--im-brand-soft); }
+.im-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--im-ink-2); }
+.im-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 999px; padding: 0.15rem 0.6rem;
+  font-size: 0.75rem; font-weight: 600; background: var(--im-surface-2); color: var(--im-ink-2); white-space: nowrap;
+}
+.im-chip-registration { background: var(--im-warn-soft); color: var(--im-warn); }
+.im-chip-active { background: var(--im-good-soft); color: var(--im-good); }
+.im-chip-finished { background: var(--im-surface-2); color: var(--im-ink-2); }
+.im-muted { color: var(--im-muted); }
+.im-ink2 { color: var(--im-ink-2); }
+.im-brand-text { color: var(--im-brand-text); }
+.im-tab { min-height: 44px; padding: 0 0.9rem; border-radius: 10px; font-weight: 600; font-size: 0.88rem; color: var(--im-ink-2); white-space: nowrap; }
+.im-tab:hover { background: var(--im-surface-2); }
+.im-tab[aria-selected="true"] { background: var(--im-brand); color: var(--im-on-brand); }
+.im-blur { filter: blur(7px); user-select: none; }
+.im-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+.im-scroll::-webkit-scrollbar-thumb { background: var(--im-line); border-radius: 8px; }
+.im-dropzone { outline: 2px dashed var(--im-brand-text); outline-offset: -6px; background: var(--im-brand-soft); }

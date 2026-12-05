@@ -156,6 +156,22 @@ async function refreshAccessToken(): Promise<string> {
 }
 
 /**
+ * An authorised call to the Drive API (`path` under https://www.googleapis.com, e.g.
+ * "/drive/v3/files?…"), for the parts of the site that need more than the helpers below.
+ */
+export async function driveApi(path: string, init: RequestInit = {}): Promise<Response> {
+  return driveFetch(`${API}${path}`, init);
+}
+
+/** An authorised call to a full Google address (e.g. a file's thumbnail link). */
+export async function driveFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const token = await accessToken();
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  return fetch(url, { ...init, headers, cache: "no-store" });
+}
+
+/**
  * Whether the letters archive can reach Google Drive right now: the app is
  * set up in Vercel, an account is connected, and Google still accepts its
  * token (it can cancel it, e.g. after 7 days while the Google app is in
@@ -185,6 +201,8 @@ export async function startUpload(input: {
   mimeType: string;
   size: number;
   origin?: string;
+  /** Private labels the site finds the file by (Drive appProperties). */
+  appProperties?: Record<string, string>;
 }): Promise<string> {
   const token = await accessToken();
   const response = await fetch(
@@ -198,7 +216,7 @@ export async function startUpload(input: {
         "X-Upload-Content-Length": String(input.size),
         ...(input.origin ? { Origin: input.origin } : {}),
       },
-      body: JSON.stringify({ name: input.name, parents: [input.folderId] }),
+      body: JSON.stringify({ name: input.name, parents: [input.folderId], ...(input.appProperties ? { appProperties: input.appProperties } : {}) }),
       cache: "no-store",
     }
   );

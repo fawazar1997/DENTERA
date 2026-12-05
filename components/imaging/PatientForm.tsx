@@ -1,0 +1,125 @@
+"use client";
+
+import { useState } from "react";
+import { BRANCH_NAMES, STATUS_NAMES, today, type Branch, type Patient, type TreatmentStatus } from "@/lib/imaging/types";
+import { Modal } from "./ui";
+
+/** New patient / edit patient. */
+export function PatientForm({
+  patient,
+  doctors,
+  onClose,
+  onSave,
+}: {
+  patient?: Patient;
+  doctors: string[];
+  onClose: () => void;
+  onSave: (p: Patient) => Promise<string | null>;
+}) {
+  const [p, setP] = useState<Patient>(
+    patient ?? {
+      id: crypto.randomUUID(),
+      fileNo: "",
+      name: "",
+      doctor: "",
+      branch: "abha",
+      status: "registration",
+      statusSince: today(),
+      createdAt: "",
+      updatedAt: "",
+    }
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = <K extends keyof Patient>(k: K, v: Patient[K]) => setP((x) => ({ ...x, [k]: v }));
+  const submit = async () => {
+    if (!p.fileNo.trim() || !p.name.trim() || !p.doctor.trim()) return setError("أكمل رقم الملف والاسم والطبيب.");
+    setBusy(true);
+    setError(await onSave({ ...p, fileNo: p.fileNo.trim(), name: p.name.trim(), doctor: p.doctor.trim() }));
+    setBusy(false);
+  };
+  return (
+    <Modal
+      title={patient ? "تعديل بيانات المريض" : "مريض جديد"}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="im-btn" onClick={onClose}>
+            إلغاء
+          </button>
+          <button className="im-btn im-btn-primary" disabled={busy} onClick={submit}>
+            {busy ? "جارٍ الحفظ…" : "حفظ"}
+          </button>
+        </>
+      }
+    >
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <label className="im-label">
+          رقم الملف *
+          <input className="im-input mt-1" dir="ltr" required value={p.fileNo} onChange={(e) => set("fileNo", e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))))} />
+        </label>
+        <label className="im-label">
+          الاسم *
+          <input className="im-input mt-1" required value={p.name} onChange={(e) => set("name", e.target.value)} />
+        </label>
+        <label className="im-label">
+          الجنس
+          <select className="im-input mt-1" value={p.gender ?? ""} onChange={(e) => set("gender", (e.target.value || undefined) as Patient["gender"])}>
+            <option value="">—</option>
+            <option value="m">ذكر</option>
+            <option value="f">أنثى</option>
+          </select>
+        </label>
+        <label className="im-label">
+          تاريخ الميلاد
+          <input type="date" className="im-input mt-1" value={p.birthDate ?? ""} onChange={(e) => set("birthDate", e.target.value || undefined)} />
+        </label>
+        <label className="im-label">
+          الطبيب *
+          <input className="im-input mt-1" list="im-doctors" required value={p.doctor} onChange={(e) => set("doctor", e.target.value)} />
+          <datalist id="im-doctors">
+            {doctors.map((d) => (
+              <option key={d} value={d} />
+            ))}
+          </datalist>
+        </label>
+        <label className="im-label">
+          الفرع
+          <select className="im-input mt-1" value={p.branch} onChange={(e) => set("branch", e.target.value as Branch)}>
+            {(Object.keys(BRANCH_NAMES) as Branch[]).map((b) => (
+              <option key={b} value={b}>
+                {BRANCH_NAMES[b]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="im-label">
+          الحالة
+          <select className="im-input mt-1" value={p.status} onChange={(e) => set("status", e.target.value as TreatmentStatus)}>
+            {(Object.keys(STATUS_NAMES) as TreatmentStatus[]).map((s) => (
+              <option key={s} value={s}>
+                {STATUS_NAMES[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="im-label sm:col-span-2">
+          ملاحظات
+          <textarea className="im-input mt-1 min-h-[80px]" value={p.notes ?? ""} onChange={(e) => set("notes", e.target.value || undefined)} />
+        </label>
+        <button type="submit" className="hidden" />
+      </form>
+      {error && (
+        <p role="alert" className="mt-3 text-sm font-semibold" style={{ color: "var(--im-bad)" }}>
+          {error}
+        </p>
+      )}
+    </Modal>
+  );
+}
