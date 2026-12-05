@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, BookUser, Clock, ExternalLink, FolderOpen } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookUser, ExternalLink, FolderOpen } from "lucide-react";
 import type { ReactNode } from "react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { formsKeyRole } from "@/lib/archive";
@@ -142,9 +142,10 @@ export default async function SystemsHubPage({ params }: { params: { locale: str
           </div>
 
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {cards.map((card) => (
+            {/* Only sections that are open: an empty one stays hidden until it has documents. */}
+            {cards.filter((card) => card.href).map((card) => (
               <li key={card.key}>
-                {card.href ? (
+                {card.href && (
                   <Link
                     href={localePath(locale, card.href)}
                     {...(card.external ? { target: "_blank", rel: "noreferrer" } : {})}
@@ -186,18 +187,6 @@ export default async function SystemsHubPage({ params }: { params: { locale: str
                       )}
                     </span>
                   </Link>
-                ) : (
-                  <div
-                    aria-disabled="true"
-                    className="relative flex h-full min-h-[11rem] flex-col overflow-hidden rounded-[1.75rem] border-2 border-dashed border-ink-200 bg-white/60 p-6 text-ink-400"
-                  >
-                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ink-100 text-ink-400">{card.icon}</span>
-                    <span className="mt-4 text-xl font-extrabold leading-tight text-ink-500">{card.title}</span>
-                    <span className="mt-auto inline-flex items-center gap-1.5 self-start rounded-full bg-sand-100 px-3 py-1 text-xs font-bold text-ink-600">
-                      <Clock className="h-3.5 w-3.5" />
-                      {t.comingSoon}
-                    </span>
-                  </div>
                 )}
               </li>
             ))}
