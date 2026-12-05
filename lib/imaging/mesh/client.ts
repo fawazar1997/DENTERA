@@ -28,18 +28,35 @@ const call = <T>(w: Worker, msg: Record<string, unknown>, transfer: Transferable
     w.postMessage({ ...msg, id }, transfer);
   });
 
-/** Parses and welds a scan (worker 1), then compresses it with Draco (worker 2). */
-export async function compressScan(file: File, onStep?: (s: string) => void): Promise<Compressed> {
+const workers = () => {
   welder ??= listen(new Worker(new URL("./mesh.worker.ts", import.meta.url)));
   encoder ??= listen(new Worker("/draco/encode-worker.js"));
+  return { welder, encoder };
+};
+
+/** Draco-compresses a mesh in the encoder worker. */
+export async function encodeMesh(m: Mesh): Promise<Uint8Array> {
+  const { encoder: w } = workers();
+  const positions = m.positions.slice();
+  const indices = m.indices.slice();
+  const colors = m.colors?.slice();
+  return (await call<{ drc: Uint8Array }>(w, { positions, indices, colors, positionBits: 14, colorBits: 8, level: 7 }, [positions.buffer, indices.buffer, ...(colors ? [colors.buffer] : [])])).drc;
+}
+
+export type ModelsResult = import("./studyModels").StudyModels;
+/** Builds both study models in the mesh worker. */
+export async function studyModels(upper: Mesh, lower: Mesh, onStep?: (s: string) => void): Promise<ModelsResult> {
+  const { welder: w } = workers();
+  return call<ModelsResult>(w, { op: "studyModels", upper, lower }, [], onStep);
+}
+
+/** Parses and welds a scan (worker 1), then compresses it with Draco (worker 2). */
+export async function compressScan(file: File, onStep?: (s: string) => void): Promise<Compressed> {
+  workers();
   const buffer = await file.arrayBuffer();
   const originalBytes = buffer.byteLength;
-  const w = await call<{ mesh: Mesh; stats: Compressed["stats"]; jaw: Jaw | null }>(welder, { op: "weld", name: file.name, buffer }, [buffer], onStep);
+  const w = await call<{ mesh: Mesh; stats: Compressed["stats"]; jaw: Jaw | null }>(welder!, { op: "weld", name: file.name, buffer }, [buffer], onStep);
   onStep?.("encode");
-  // Copies go to the encoder; the mesh stays here (for study models).
-  const positions = w.mesh.positions.slice();
-  const indices = w.mesh.indices.slice();
-  const colors = w.mesh.colors?.slice();
-  const e = await call<{ drc: Uint8Array }>(encoder, { positions, indices, colors, positionBits: 14, colorBits: 8, level: 7 }, [positions.buffer, indices.buffer, ...(colors ? [colors.buffer] : [])]);
-  return { drc: e.drc, originalBytes, stats: w.stats, jaw: w.jaw, hasColors: Boolean(w.mesh.colors), mesh: w.mesh };
+  const drc = await encodeMesh(w.mesh);
+  return { drc, originalBytes, stats: w.stats, jaw: w.jaw, hasColors: Boolean(w.mesh.colors), mesh: w.mesh };
 }

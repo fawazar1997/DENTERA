@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Camera, Download, Eye, EyeOff, Loader2, RotateCcw, Trash2, Upload } from "lucide-react";
 import { RepoError } from "@/lib/imaging/client/repo";
 import { toBinaryStl } from "@/lib/imaging/mesh/core";
+import { encodeMesh, studyModels } from "@/lib/imaging/mesh/client";
 import type { Jaw, StoredFile } from "@/lib/imaging/types";
 import type { AppContext } from "../ImagingApp";
 import type { PatientContext } from "../PatientPage";
@@ -57,15 +58,22 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
   const [info, setInfo] = useState<Record<string, { triangles: number; size: [number, number, number] }>>({});
   const [over, setOver] = useState(false);
   const [autoModels, setAutoModels] = useAutoModels();
+  const [models, setModels] = useState<{ visitId: string; step?: string; warn?: string; error?: string } | null>(null);
+  const [show, setShow] = useState<"scans" | "models">("scans");
+  const [apart, setApart] = useState(false);
+  const tried = useRef(new Set<string>());
   useEffect(() => onScanJobs(setJobs), []);
-  const scans = useMemo(() => ctx.files.filter((f) => f.visitId === ctx.visit?.id && (f.kind === "scan" || f.kind === "studyModel") && !f.original), [ctx.files, ctx.visit?.id]);
+  const allScans = useMemo(() => ctx.files.filter((f) => f.visitId === ctx.visit?.id && (f.kind === "scan" || f.kind === "studyModel") && !f.original), [ctx.files, ctx.visit?.id]);
+  const hasModels = allScans.some((f) => f.kind === "studyModel");
+  useEffect(() => setShow(hasModels ? "models" : "scans"), [hasModels]);
+  const scans = useMemo(() => allScans.filter((f) => (show === "models" && hasModels ? f.kind === "studyModel" : f.kind === "scan")), [allScans, show, hasModels]);
   const originals = ctx.files.filter((f) => f.visitId === ctx.visit?.id && f.original);
   const pending = app.pending.filter((p) => p.meta.visitId === ctx.visit?.id && (p.meta.kind === "scan" || p.meta.kind === "studyModel"));
   const myJobs = jobs.filter((j) => j.visitId === ctx.visit?.id);
 
   useEffect(() => {
     let alive = true;
-    for (const f of scans)
+    for (const f of allScans)
       if (!bytes[f.id])
         void app.repo
           .fileBlob(f)
@@ -76,9 +84,51 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scans, app.repo]);
+  }, [allScans, app.repo]);
 
-  const items = useMemo(() => scans.filter((f) => bytes[f.id]).map((f) => ({ id: f.id, bytes: bytes[f.id], visible: !hidden[f.id] })), [scans, bytes, hidden]);
+  const items = useMemo(
+    () => scans.filter((f) => bytes[f.id]).map((f) => ({ id: f.id, bytes: bytes[f.id], visible: !hidden[f.id], offset: f.kind === "studyModel" && f.jaw === "upper" && apart ? 18 : 0, flat: f.kind === "studyModel" })),
+    [scans, bytes, hidden, apart]
+  );
+
+  // Study models: as soon as the visit has an upper and a lower scan (and none yet).
+  const upperScan = allScans.find((f) => f.kind === "scan" && f.jaw === "upper");
+  const lowerScan = allScans.find((f) => f.kind === "scan" && f.jaw === "lower");
+  const modelsPending = app.pending.some((p) => p.meta.visitId === ctx.visit?.id && p.meta.kind === "studyModel");
+  const canModel = Boolean(upperScan && lowerScan && !hasModels && !modelsPending && (!models || models.visitId !== ctx.visit?.id || models.error || models.warn));
+  const makeModels = async () => {
+    if (!upperScan || !lowerScan || !ctx.visit) return;
+    const visitId = ctx.visit.id;
+    tried.current.add(visitId);
+    setModels({ visitId, step: "تحميل المسح" });
+    try {
+      const toMesh = async (f: StoredFile) => {
+        const g = await decodeScan(f.id, bytes[f.id] ?? (await (await app.repo.fileBlob(f)).arrayBuffer()));
+        const pos = Float32Array.from(g.getAttribute("position").array as Float32Array);
+        const idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: pos.length / 3 }, (_, i) => i);
+        return { positions: pos, indices: idx };
+      };
+      const [u, l] = await Promise.all([toMesh(upperScan), toMesh(lowerScan)]);
+      setModels({ visitId, step: "بناء القواعد" });
+      const r = await studyModels(u, l);
+      if (!r.bite) return setModels({ visitId, warn: "المسحان غير مسجلين في وضع الإطباق — صدّرهما من الماسح مع تسجيل العضّة" });
+      setModels({ visitId, step: "الضغط والحفظ" });
+      const [du, dl] = await Promise.all([encodeMesh(r.upper), encodeMesh(r.lower)]);
+      const item = (jaw: "upper" | "lower", drc: Uint8Array, rep: typeof r.report.upper) => ({
+        meta: { patientId: ctx.patient.id, visitId, kind: "studyModel" as const, jaw, name: `${jaw}-model.drc`, mime: "application/octet-stream", size: drc.byteLength, triangles: rep.triangles, watertight: rep.watertight },
+        blob: new Blob([drc.slice().buffer as ArrayBuffer], { type: "application/octet-stream" }),
+      });
+      await app.queue.add([item("upper", du, r.report.upper), item("lower", dl, r.report.lower)]);
+      setModels(null);
+      toast("أُنشئت النماذج الدراسية وجارٍ حفظها.");
+    } catch {
+      setModels({ visitId, error: "تعذّر إنشاء النماذج الدراسية." });
+    }
+  };
+  useEffect(() => {
+    if (autoModels && canModel && ctx.visit && !tried.current.has(ctx.visit.id) && upperScan && lowerScan && bytes[upperScan.id] && bytes[lowerScan.id]) void makeModels();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoModels, canModel, bytes, upperScan?.id, lowerScan?.id]);
   const drop = async (files: File[]) => {
     const ok = files.filter((f) => /\.(stl|ply|obj)$/i.test(f.name));
     if (ok.length < files.length) toast("تُقبل ملفات STL و PLY و OBJ فقط.", "error");
@@ -111,7 +161,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
     a.click();
   };
 
-  const empty = scans.length === 0 && !pending.length && !myJobs.length;
+  const empty = allScans.length === 0 && !pending.length && !myJobs.length;
   return (
     <div
       className={`space-y-3 rounded-2xl ${over ? "im-dropzone" : ""}`}
@@ -157,7 +207,27 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
               <button className="im-icon-btn" onClick={() => viewer.current?.reset()} aria-label="إعادة الضبط" title="إعادة الضبط">
                 <RotateCcw className="h-4 w-4" />
               </button>
-              <span className="ms-auto flex gap-1">
+              <span className="ms-auto flex flex-wrap gap-1">
+                {hasModels && (
+                  <span className="im-seg" role="tablist">
+                    <button role="tab" aria-selected={show === "scans"} onClick={() => setShow("scans")}>
+                      المسح
+                    </button>
+                    <button role="tab" aria-selected={show === "models"} onClick={() => setShow("models")}>
+                      النماذج
+                    </button>
+                  </span>
+                )}
+                {show === "models" && hasModels && (
+                  <span className="im-seg" role="tablist">
+                    <button role="tab" aria-selected={!apart} onClick={() => setApart(false)}>
+                      مطبقة
+                    </button>
+                    <button role="tab" aria-selected={apart} onClick={() => setApart(true)}>
+                      مفتوحة
+                    </button>
+                  </span>
+                )}
                 <button className={`im-btn im-btn-sm ${!stone ? "im-btn-primary" : ""}`} onClick={() => setStone(false)}>
                   ألوان الماسح
                 </button>
@@ -190,6 +260,22 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                 نماذج دراسية تلقائياً
               </label>
             </div>
+            {models && models.visitId === ctx.visit?.id && (
+              <div className="im-card p-3 text-sm">
+                <p className="font-semibold">النماذج الدراسية</p>
+                <p className="flex items-center gap-1 text-xs" style={{ color: models.warn ? "var(--im-warn)" : models.error ? "var(--im-bad)" : "var(--im-muted)" }}>
+                  {models.step && <Loader2 className="h-3 w-3 animate-spin" />}
+                  {models.warn ?? models.error ?? `جارٍ ${models.step}…`}
+                </p>
+              </div>
+            )}
+            {canModel && (!models || models.visitId !== ctx.visit?.id || models.warn || models.error) && (
+              <button className="im-btn im-btn-sm w-full" onClick={() => void makeModels()}>
+                <Box className="h-4 w-4" />
+                إنشاء النماذج الدراسية
+              </button>
+            )}
+            {!upperScan !== !lowerScan && <p className="im-muted px-1 text-xs">للنماذج الدراسية: مسح علوي وسفلي، وحدّد الفك لكل مسح.</p>}
             {myJobs.map((j) => (
               <div key={j.id} className="im-card p-3 text-sm">
                 <p className="truncate font-semibold" dir="ltr">
@@ -216,7 +302,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                     <p className="truncate font-semibold" dir="ltr" title={f.fileName}>
                       {f.fileName}
                     </p>
-                    <p className="im-muted text-xs">{f.kind === "studyModel" ? "نموذج دراسي" : "مسح"}</p>
+                    <p className="im-muted text-xs">{f.kind === "studyModel" ? `نموذج دراسي ${f.jaw === "upper" ? "علوي" : "سفلي"}` : "مسح"}</p>
                   </div>
                   <button className="im-icon-btn !h-9 !w-9" onClick={() => setHidden((h) => ({ ...h, [f.id]: !h[f.id] }))} aria-label={hidden[f.id] ? "إظهار" : "إخفاء"}>
                     {hidden[f.id] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -232,6 +318,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                     ))}
                   </select>
                 </label>
+                {f.kind === "studyModel" && <p className="text-xs" style={{ color: f.watertight ? "var(--im-good)" : "var(--im-warn)" }}>{f.watertight ? "مغلق وصالح للطباعة ✓" : "تحقق من الإغلاق"}</p>}
                 {f.compressed && (
                   <p className="text-xs" style={{ color: "var(--im-good)" }}>
                     تم الضغط: {mb(f.compressed.originalBytes)} ← {mb(f.compressed.storedBytes)}
@@ -245,7 +332,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                 <div className="flex gap-1">
                   <button className="im-btn im-btn-sm" disabled={!bytes[f.id]} onClick={() => void downloadStl(f)}>
                     <Download className="h-4 w-4" />
-                    تنزيل STL
+                    {f.kind === "studyModel" ? "تنزيل للطباعة" : "تنزيل STL"}
                   </button>
                   <button
                     className="im-icon-btn !h-9 !w-9"

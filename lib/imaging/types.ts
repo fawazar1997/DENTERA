@@ -73,6 +73,8 @@ export interface StoredFile {
   original?: boolean;
   /** Mesh details (scans and study models). */
   triangles?: number;
+  /** Study models: checked closed (printable) when made. */
+  watertight?: boolean;
   fileName: string;
   mime: string;
   size: number;

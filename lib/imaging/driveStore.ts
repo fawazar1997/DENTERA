@@ -373,6 +373,7 @@ export class ImagingStore {
       compressed: a.ob ? { codec: "draco", originalBytes: Number(a.ob), storedBytes: Number(a.sb ?? f.size ?? 0) } : undefined,
       original: a.orig === "1" || undefined,
       triangles: a.tri ? Number(a.tri) : undefined,
+      watertight: a.wt === "1" || undefined,
       fileName: a.on || f.name,
       mime: f.mimeType ?? "application/octet-stream",
       size: Number(f.size ?? 0),
@@ -425,6 +426,7 @@ export class ImagingStore {
     originalBytes?: number;
     original?: boolean;
     triangles?: number;
+    watertight?: boolean;
     origin?: string;
   }): Promise<string> {
     if (input.size > 200 * 1024 * 1024) throw new InputError("too-big");
@@ -452,6 +454,7 @@ export class ImagingStore {
         sb: input.originalBytes ? input.size : undefined,
         orig: input.original ? "1" : undefined,
         tri: input.triangles,
+        wt: input.watertight ? "1" : undefined,
         by: this.by,
       }),
     });

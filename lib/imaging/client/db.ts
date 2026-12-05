@@ -24,6 +24,7 @@ export type QueuedUpload = {
     originalBytes?: number;
     original?: boolean;
     triangles?: number;
+    watertight?: boolean;
   };
   blob: Blob;
   thumb?: Blob;

@@ -6,7 +6,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 
 export type ViewPreset = "front" | "top" | "bottom" | "right" | "left";
-export type ViewerItem = { id: string; bytes: ArrayBuffer; visible: boolean; offset?: number };
+export type ViewerItem = { id: string; bytes: ArrayBuffer; visible: boolean; offset?: number; flat?: boolean };
 export type ViewerHandle = { view: (p: ViewPreset) => void; reset: () => void; png: () => string | null };
 
 let draco: DRACOLoader | null = null;
@@ -116,7 +116,7 @@ export const Viewer3D = forwardRef<ViewerHandle, { items: ViewerItem[]; stone: b
         if (!mesh) {
           const g = await decodeScan(it.id, it.bytes);
           if (!alive || !state.current) return;
-          mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 }));
+          mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, flatShading: Boolean(it.flat) }));
           s.meshes.set(it.id, mesh);
           s.group.add(mesh);
           g.computeBoundingBox();
