@@ -145,192 +145,203 @@ function SlotCell({
     ...(slot.startsWith("xr_") ? XRAY_SLOTS : PHOTO_SLOTS),
   ].filter((s) => s.id !== slot);
   return (
-    <div
-      className={`im-card group relative overflow-hidden ${aspect} ${over ? "im-dropzone" : ""}`}
-      onDragOver={(e) => {
-        if (hasFiles(e) || hasOurs(e)) {
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(true);
-        }
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => void onDrop(e)}
-      data-slot={slot}
-    >
-      {file ? (
-        <>
-          <button
-            className="absolute inset-0 flex items-center justify-center bg-[var(--im-surface-2)]"
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.setData(DRAG_TYPE, file.id);
-              e.dataTransfer.effectAllowed = "move";
-            }}
-            onClick={() => ops.open(file)}
-            aria-label={`${name}: عرض بالحجم الكامل`}
-          >
-            {thumb ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={thumb}
-                alt={name}
-                draggable={false}
-                className="h-full w-full object-cover"
-                style={{ transform: transformOf(file) }}
-              />
-            ) : (
-              <span className="im-muted text-xs">جارٍ التحميل…</span>
-            )}
-          </button>
-          <span className="pointer-events-none absolute bottom-0 start-0 m-1.5 rounded-md bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">
-            {name}
-          </span>
-          <button
-            className="absolute end-1 top-1 flex h-9 w-9 items-center justify-center rounded-lg bg-black/45 text-white hover:bg-black/65"
-            onClick={() => setMenu((m) => !m)}
-            aria-label={`خيارات ${name}`}
-            aria-haspopup="menu"
-          >
-            <MoreVertical className="h-4 w-4" />
-          </button>
-          {menu && (
-            <div
-              role="menu"
-              className="im-card absolute end-1 top-11 z-20 w-52 p-1 text-sm shadow-xl"
-              onMouseLeave={() => (setMenu(false), setMoveMenu(false))}
+    <figure className="min-w-0">
+      <div
+        className={`group relative overflow-hidden rounded-xl border border-dashed ${aspect} ${over ? "im-dropzone" : ""}`}
+        style={{
+          background: "var(--im-surface-2)",
+          borderColor: "var(--im-line)",
+        }}
+        onDragOver={(e) => {
+          if (hasFiles(e) || hasOurs(e)) {
+            e.preventDefault();
+            e.stopPropagation();
+            setOver(true);
+          }
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => void onDrop(e)}
+        data-slot={slot}
+      >
+        {file ? (
+          <>
+            <button
+              className="absolute inset-0 flex items-center justify-center bg-[var(--im-surface-2)]"
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData(DRAG_TYPE, file.id);
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              onClick={() => ops.open(file)}
+              aria-label={`${name}: عرض بالحجم الكامل`}
             >
-              {moveMenu ? (
-                <>
-                  {others.map((s) => (
+              {thumb ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={thumb}
+                  alt={name}
+                  draggable={false}
+                  className="h-full w-full object-cover"
+                  style={{ transform: transformOf(file) }}
+                />
+              ) : (
+                <span className="im-muted text-xs">جارٍ التحميل…</span>
+              )}
+            </button>
+            <button
+              className="absolute end-1 top-1 flex h-9 w-9 items-center justify-center rounded-lg bg-black/45 text-white hover:bg-black/65"
+              onClick={() => setMenu((m) => !m)}
+              aria-label={`خيارات ${name}`}
+              aria-haspopup="menu"
+            >
+              <MoreVertical className="h-4 w-4" />
+            </button>
+            {menu && (
+              <div
+                role="menu"
+                className="im-card absolute end-1 top-11 z-20 w-52 p-1 text-sm shadow-xl"
+                onMouseLeave={() => (setMenu(false), setMoveMenu(false))}
+              >
+                {moveMenu ? (
+                  <>
+                    {others.map((s) => (
+                      <button
+                        key={s.id}
+                        role="menuitem"
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start hover:bg-[var(--im-surface-2)]"
+                        onClick={() => (
+                          setMenu(false),
+                          setMoveMenu(false),
+                          void ops.run(() => app.repo.assignSlot(file.id, s.id))
+                        )}
+                      >
+                        {s.name}
+                      </button>
+                    ))}
                     <button
-                      key={s.id}
                       role="menuitem"
                       className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start hover:bg-[var(--im-surface-2)]"
                       onClick={() => (
                         setMenu(false),
                         setMoveMenu(false),
-                        void ops.run(() => app.repo.assignSlot(file.id, s.id))
+                        void ops.run(() => app.repo.assignSlot(file.id, null))
                       )}
                     >
-                      {s.name}
+                      غير مصنف
                     </button>
-                  ))}
-                  <button
-                    role="menuitem"
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start hover:bg-[var(--im-surface-2)]"
-                    onClick={() => (
-                      setMenu(false),
-                      setMoveMenu(false),
-                      void ops.run(() => app.repo.assignSlot(file.id, null))
-                    )}
-                  >
-                    غير مصنف
-                  </button>
-                </>
-              ) : (
-                [
-                  {
-                    icon: Expand,
-                    label: "عرض بالحجم الكامل",
-                    fn: () => ops.open(file),
-                  },
-                  { icon: Replace, label: "استبدال", fn: () => void pick() },
-                  {
-                    icon: RotateCw,
-                    label: "تدوير 90°",
-                    fn: () =>
-                      void ops.run(() =>
-                        app.repo.updateFile(file.id, {
-                          rotate: (file.rotate ?? 0) + 90,
-                        }),
-                      ),
-                  },
-                  {
-                    icon: FlipHorizontal,
-                    label: "قلب أفقي",
-                    fn: () =>
-                      void ops.run(() =>
-                        app.repo.updateFile(file.id, { flip: !file.flip }),
-                      ),
-                  },
-                  {
-                    icon: ArrowLeftRight,
-                    label: "نقل إلى خانة…",
-                    fn: () => setMoveMenu(true),
-                    keep: true,
-                  },
-                  {
-                    icon: Trash2,
-                    label: "حذف",
-                    danger: true,
-                    fn: async () => {
-                      if (
-                        await confirm({
-                          title: "حذف الصورة",
-                          text: `تُنقل صورة «${name}» إلى سلة Google Drive.`,
-                          ok: "حذف",
-                          danger: true,
-                        })
-                      )
-                        await ops.run(
-                          () => app.repo.trashFile(file.id),
-                          "تم الحذف.",
-                        );
+                  </>
+                ) : (
+                  [
+                    {
+                      icon: Expand,
+                      label: "عرض بالحجم الكامل",
+                      fn: () => ops.open(file),
                     },
-                  },
-                ].map((it) => (
-                  <button
-                    key={it.label}
-                    role="menuitem"
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start hover:bg-[var(--im-surface-2)]"
-                    style={it.danger ? { color: "var(--im-bad)" } : undefined}
-                    onClick={() => {
-                      if (!it.keep) setMenu(false);
-                      void it.fn();
-                    }}
-                  >
-                    <it.icon className="h-4 w-4" />
-                    {it.label}
-                  </button>
-                ))
-              )}
-            </div>
-          )}
-        </>
-      ) : pending ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--im-surface-2)]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {pendingUrl && (
-            <img
-              src={pendingUrl}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover opacity-50"
+                    { icon: Replace, label: "استبدال", fn: () => void pick() },
+                    {
+                      icon: RotateCw,
+                      label: "تدوير 90°",
+                      fn: () =>
+                        void ops.run(() =>
+                          app.repo.updateFile(file.id, {
+                            rotate: (file.rotate ?? 0) + 90,
+                          }),
+                        ),
+                    },
+                    {
+                      icon: FlipHorizontal,
+                      label: "قلب أفقي",
+                      fn: () =>
+                        void ops.run(() =>
+                          app.repo.updateFile(file.id, { flip: !file.flip }),
+                        ),
+                    },
+                    {
+                      icon: ArrowLeftRight,
+                      label: "نقل إلى خانة…",
+                      fn: () => setMoveMenu(true),
+                      keep: true,
+                    },
+                    {
+                      icon: Trash2,
+                      label: "حذف",
+                      danger: true,
+                      fn: async () => {
+                        if (
+                          await confirm({
+                            title: "حذف الصورة",
+                            text: `تُنقل صورة «${name}» إلى سلة Google Drive.`,
+                            ok: "حذف",
+                            danger: true,
+                          })
+                        )
+                          await ops.run(
+                            () => app.repo.trashFile(file.id),
+                            "تم الحذف.",
+                          );
+                      },
+                    },
+                  ].map((it) => (
+                    <button
+                      key={it.label}
+                      role="menuitem"
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start hover:bg-[var(--im-surface-2)]"
+                      style={it.danger ? { color: "var(--im-bad)" } : undefined}
+                      onClick={() => {
+                        if (!it.keep) setMenu(false);
+                        void it.fn();
+                      }}
+                    >
+                      <it.icon className="h-4 w-4" />
+                      {it.label}
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </>
+        ) : pending ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--im-surface-2)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {pendingUrl && (
+              <img
+                src={pendingUrl}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover opacity-50"
+              />
+            )}
+            <span className="relative rounded-md bg-black/60 px-2 py-1 text-xs font-semibold text-white">
+              {pending.state === "failed"
+                ? "تعذّر الرفع"
+                : `جارٍ الرفع ${Math.round(pending.progress * 100)}%`}
+            </span>
+          </div>
+        ) : (
+          <button
+            className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-3 text-[var(--im-slot)] hover:bg-[var(--im-brand-soft)]"
+            onClick={() => void pick()}
+            aria-label={`إضافة صورة: ${name}`}
+          >
+            <SlotArt
+              slot={slot}
+              className={wide ? "h-3/5 w-auto" : "h-3/5 w-3/5"}
             />
-          )}
-          <span className="relative rounded-md bg-black/60 px-2 py-1 text-xs font-semibold text-white">
-            {pending.state === "failed"
-              ? "تعذّر الرفع"
-              : `جارٍ الرفع ${Math.round(pending.progress * 100)}%`}
-          </span>
-        </div>
-      ) : (
-        <button
-          className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-3 text-[var(--im-slot)] hover:bg-[var(--im-surface-2)]"
-          onClick={() => void pick()}
-          aria-label={`إضافة صورة: ${name}`}
-        >
-          <SlotArt
-            slot={slot}
-            className={wide ? "h-3/5 w-auto" : "h-3/5 w-3/5"}
-          />
-          <span className="im-ink2 text-xs font-semibold">{name}</span>
-          <span className="absolute end-2 top-2 flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--im-surface-2)] text-lg font-bold text-[var(--im-ink-2)] group-hover:bg-[var(--im-brand)] group-hover:text-white">
-            +
-          </span>
-        </button>
-      )}
-    </div>
+            <span
+              className="absolute bottom-2 end-2 flex h-6 w-6 items-center justify-center rounded-full text-base font-bold leading-none"
+              style={{
+                background: "var(--im-brand)",
+                color: "var(--im-on-brand)",
+              }}
+            >
+              +
+            </span>
+          </button>
+        )}
+      </div>
+      <figcaption className="im-muted mt-1.5 text-center text-xs">
+        {name}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -349,7 +360,8 @@ function Strip({
   const [over, setOver] = useState(false);
   return (
     <section
-      className={`im-card p-3 ${over ? "im-dropzone" : ""}`}
+      className={`rounded-xl p-3 ${over ? "im-dropzone" : ""}`}
+      style={{ background: "var(--im-surface-2)" }}
       onDragOver={(e) => {
         if (hasOurs(e)) {
           e.preventDefault();
@@ -527,7 +539,7 @@ export function SlotsTab({
   return (
     <VisitDropZone ctx={ctx} app={app}>
       <div className="space-y-3">
-        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="mx-auto grid max-w-4xl grid-cols-3 gap-2 sm:gap-3">
           {PHOTO_SLOTS.map((s) => (
             <SlotCell key={s.id} slot={s.id} file={bySlot(s.id)} ops={ops} />
           ))}

@@ -21,11 +21,13 @@ export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: A
   };
   return (
     <>
-      <span className="relative">
-        <button className="im-btn im-btn-primary im-btn-sm" onClick={() => setOpen((x) => !x)} aria-haspopup="menu" aria-expanded={open}>
+      <span className="relative inline-flex">
+        <button className="im-btn im-btn-primary !rounded-e-none" onClick={() => void go("image/*", "photo")}>
           <Upload className="h-4 w-4" />
           رفع صور
-          <ChevronDown className="h-3.5 w-3.5" />
+        </button>
+        <button className="im-btn im-btn-primary !rounded-s-none !border-s-white/30 !px-2.5" onClick={() => setOpen((x) => !x)} aria-haspopup="menu" aria-expanded={open} aria-label="خيارات الرفع">
+          <ChevronDown className="h-4 w-4" />
         </button>
         {open && (
           <span role="menu" className="im-card absolute end-0 top-11 z-30 flex w-44 flex-col p-1 shadow-xl" onMouseLeave={() => setOpen(false)}>

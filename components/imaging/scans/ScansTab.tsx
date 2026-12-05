@@ -131,17 +131,19 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
       }}
     >
       {empty ? (
-        <div className="im-card flex flex-col items-center gap-3 px-6 py-12 text-center">
+        <div className="im-dashed flex flex-col items-center gap-3 px-6 py-12 text-center">
           <Box className="im-muted h-10 w-10" />
-          <p className="max-w-lg text-sm leading-7">اسحب ملفات STL أو PLY أو OBJ هنا أو اخترها من جهازك. يُضغط كل مسح داخل المتصفح قبل حفظه.</p>
+          <p className="font-bold">لا يوجد مسح ثلاثي الأبعاد بعد</p>
+          <p className="im-ink2 max-w-md text-sm leading-7">اسحب ملفات STL أو PLY أو OBJ هنا أو اخترها من جهازك. يُضغط كل مسح داخل المتصفح قبل حفظه.</p>
           <button className="im-btn im-btn-primary" onClick={() => void pickFiles(".stl,.ply,.obj", true).then(drop)}>
             <Upload className="h-4 w-4" />
-            اختيار ملفات
+            رفع مسح
           </button>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm font-semibold">
             <input type="checkbox" checked={autoModels} onChange={(e) => setAutoModels(e.target.checked)} />
-            إنشاء نماذج دراسية تلقائياً — على قواعد تقويمية فور رفع مسح علوي وسفلي
+            إنشاء نماذج دراسية تلقائياً
           </label>
+          <p className="im-muted -mt-2 max-w-sm text-xs">على قواعد تقويمية، فور رفع مسح علوي وسفلي.</p>
         </div>
       ) : (
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]">

@@ -34,6 +34,8 @@ export interface Patient {
   /** YYYY-MM-DD the current status started. */
   statusSince: string;
   notes?: string;
+  /** Case type (e.g. «الصنف الثاني — هيكلي»), from the list kept in the settings. */
+  caseType?: string;
   /** When the patient's written consent to publishing was recorded (post composer). */
   consentAt?: string;
   createdAt: string;
@@ -172,3 +174,16 @@ export function sinceText(date: string, now = today()): string {
 
 /** YYYY/MM/DD as the UI shows dates. */
 export const showDate = (d?: string) => (d ? d.slice(0, 10).replace(/-/g, "/") : "—");
+
+/** The case types offered until the clinic edits the list. */
+export const DEFAULT_CASE_TYPES = ["الصنف الأول — سني", "الصنف الأول — هيكلي", "الصنف الثاني — هيكلي", "الصنف الثالث — هيكلي"];
+/** Patients page tabs: consultations (registration) and treatment (active or finished). */
+export const inTreatment = (p: Pick<Patient, "status">) => p.status !== "registration";
+export const initials = (name: string) =>
+  name
+    .replace(/^(د\.|د |dr\.?\s)/i, "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0] ?? "")
+    .join(" ");

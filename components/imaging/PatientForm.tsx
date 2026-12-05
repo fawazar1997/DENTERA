@@ -8,11 +8,13 @@ import { Modal } from "./ui";
 export function PatientForm({
   patient,
   doctors,
+  caseTypes = [],
   onClose,
   onSave,
 }: {
   patient?: Patient;
   doctors: string[];
+  caseTypes?: string[];
   onClose: () => void;
   onSave: (p: Patient) => Promise<string | null>;
 }) {
@@ -105,6 +107,17 @@ export function PatientForm({
             {(Object.keys(STATUS_NAMES) as TreatmentStatus[]).map((s) => (
               <option key={s} value={s}>
                 {STATUS_NAMES[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="im-label sm:col-span-2">
+          نوع الحالة
+          <select className="im-input mt-1" value={p.caseType ?? ""} onChange={(e) => set("caseType", e.target.value || undefined)}>
+            <option value="">—</option>
+            {[...new Set([...caseTypes, ...(p.caseType ? [p.caseType] : [])])].map((t) => (
+              <option key={t} value={t}>
+                {t}
               </option>
             ))}
           </select>

@@ -9,6 +9,7 @@ import { driveApi, driveFetch, DriveError, startUpload } from "../googleDrive";
 import type { ImagingSettings } from "./access";
 import { saveImagingSettings } from "./access";
 import {
+  DEFAULT_CASE_TYPES,
   PHOTO_SLOTS,
   VISIT_FOLDERS,
   VISIT_TYPE_NAMES,
@@ -171,10 +172,21 @@ export class ImagingStore {
     return id;
   }
 
+  // Case types (kept in the settings)
+
+  caseTypes(): string[] {
+    return this.settings.caseTypes ?? DEFAULT_CASE_TYPES;
+  }
+  async saveCaseTypes(list: string[]): Promise<string[]> {
+    this.settings.caseTypes = [...new Set(list.map((t) => t.trim().slice(0, 60)).filter(Boolean))].slice(0, 40);
+    await saveImagingSettings(this.settings);
+    return this.settings.caseTypes;
+  }
+
   // Patients
 
   private patientProps(p: Patient) {
-    return { kind: "patient", patientId: p.id, fileNo: p.fileNo, n: p.name, d: p.doctor, b: p.branch, s: p.status, ss: p.statusSince, g: p.gender, ua: p.updatedAt, ca: p.createdAt };
+    return { kind: "patient", patientId: p.id, fileNo: p.fileNo, n: p.name, d: p.doctor, b: p.branch, s: p.status, ss: p.statusSince, g: p.gender, ct: p.caseType, ua: p.updatedAt, ca: p.createdAt };
   }
   private fromPatientItem(f: DriveItem): Patient {
     const a = f.appProperties ?? {};
@@ -187,6 +199,7 @@ export class ImagingStore {
       status: (a.s as Patient["status"]) ?? "registration",
       statusSince: a.ss ?? "",
       gender: (a.g as Patient["gender"]) || undefined,
+      caseType: a.ct || undefined,
       createdAt: a.ca ?? f.createdTime ?? "",
       updatedAt: a.ua ?? f.modifiedTime ?? "",
       version: f.version,

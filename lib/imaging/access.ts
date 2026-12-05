@@ -29,6 +29,8 @@ export type ImagingSettings = {
   users: ImagingUser[];
   /** Keep original scans next to the compressed ones («حفظ الأصل»). */
   keepOriginalScans?: boolean;
+  /** Case types the patients are filtered by (edited in the app). */
+  caseTypes?: string[];
   updatedAt?: string;
 };
 

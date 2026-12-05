@@ -27,8 +27,6 @@ export default async function ImagingPage({ params, searchParams }: { params: { 
   const local = process.env.NODE_ENV !== "production" && searchParams.local === "1";
   return (
     <div className="im-root" dir="rtl" lang="ar">
-      {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" />
       {user || local ? <ImagingRoot linkKey={params.key} local={local} /> : <ImagingLogin linkKey={params.key} />}
     </div>
   );

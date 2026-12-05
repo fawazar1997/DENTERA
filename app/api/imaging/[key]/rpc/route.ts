@@ -20,6 +20,10 @@ export async function POST(req: NextRequest, { params }: { params: { key: string
       switch (op) {
         case "me":
           return { name: g.user.name, role: g.user.role, folder: g.settings.rootFolderName ?? "", ready: Boolean(g.settings.rootFolderId), keepOriginalScans: Boolean(g.settings.keepOriginalScans) };
+        case "caseTypes":
+          return store.caseTypes();
+        case "saveCaseTypes":
+          return store.saveCaseTypes(a.list);
         case "listPatients":
           return store.listPatients();
         case "getPatient":

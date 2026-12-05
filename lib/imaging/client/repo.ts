@@ -2,7 +2,7 @@
 // The case record's data access, behind one interface: ApiRepo (production: the site's API →
 // Google Drive) and LocalRepo (Dexie: development, tests and sample data).
 
-import type { CephRecord, Jaw, Patient, Post, SlotId, StoredFile, Visit } from "../types";
+import { DEFAULT_CASE_TYPES, type CephRecord, type Jaw, type Patient, type Post, type SlotId, type StoredFile, type Visit } from "../types";
 import { localImagingDb } from "./db";
 
 export type Me = { name: string; role: "doctor" | "assistant"; folder: string; ready: boolean; keepOriginalScans: boolean };
@@ -23,6 +23,8 @@ export type NewFile = {
 };
 
 export interface PatientsRepo {
+  caseTypes(): Promise<string[]>;
+  saveCaseTypes(list: string[]): Promise<string[]>;
   listPatients(): Promise<Patient[]>;
   getPatient(id: string): Promise<Patient>;
   createPatient(p: Patient): Promise<Patient>;
@@ -90,6 +92,8 @@ export class ApiRepo implements Repo {
   }
 
   me = () => this.rpc<Me>("me");
+  caseTypes = () => this.rpc<string[]>("caseTypes");
+  saveCaseTypes = (list: string[]) => this.rpc<string[]>("saveCaseTypes", { list });
   listPatients = () => this.rpc<Patient[]>("listPatients");
   getPatient = (id: string) => this.rpc<Patient>("getPatient", { id });
   createPatient = (patient: Patient) => this.rpc<Patient>("createPatient", { patient });
@@ -184,6 +188,22 @@ export class LocalRepo implements Repo {
   constructor(private user = "تجربة") {}
   async me(): Promise<Me> {
     return { name: this.user, role: "doctor", folder: "محلي (تجريبي)", ready: true, keepOriginalScans: false };
+  }
+  async caseTypes() {
+    try {
+      return JSON.parse(localStorage.getItem("im-local-case-types") ?? "null") ?? DEFAULT_CASE_TYPES;
+    } catch {
+      return DEFAULT_CASE_TYPES;
+    }
+  }
+  async saveCaseTypes(list: string[]) {
+    const clean = [...new Set(list.map((t) => t.trim()).filter(Boolean))];
+    try {
+      localStorage.setItem("im-local-case-types", JSON.stringify(clean));
+    } catch {
+      // Not kept.
+    }
+    return clean;
   }
   async listPatients() {
     return (await this.db.patients.toArray()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

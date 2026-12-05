@@ -1,30 +1,68 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { CloudOff, CloudUpload, CheckCircle2, LogOut, Menu, Search, X, AlertTriangle } from "lucide-react";
-import { ApiRepo, LocalRepo, RepoError, type Me, type Repo } from "@/lib/imaging/client/repo";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CloudOff,
+  CloudUpload,
+  LogOut,
+  Users,
+} from "lucide-react";
+import {
+  ApiRepo,
+  LocalRepo,
+  RepoError,
+  type Me,
+  type Repo,
+} from "@/lib/imaging/client/repo";
 import { UploadQueue, type QueueState } from "@/lib/imaging/client/uploads";
-import type { Patient } from "@/lib/imaging/types";
+import {
+  DEFAULT_CASE_TYPES,
+  initials,
+  type Patient,
+} from "@/lib/imaging/types";
 import { DialogsProvider, errorText, useToast } from "./ui";
-import { PatientList } from "./PatientList";
+import { PatientsPage } from "./PatientsPage";
 import { PatientForm } from "./PatientForm";
 import { PatientPage, type PatientContext, type VisitTab } from "./PatientPage";
 
-export type AppContext = { repo: Repo; queue: UploadQueue; me: Me; linkKey: string; pending: QueueState["items"] };
+export type AppContext = {
+  repo: Repo;
+  queue: UploadQueue;
+  me: Me;
+  linkKey: string;
+  pending: QueueState["items"];
+  openPost?: (ctx: PatientContext) => void;
+};
 
 type Route = { p?: string; v?: string; t: VisitTab };
+const TABS: VisitTab[] = ["files", "slots", "xrays", "scans"];
 const readRoute = (): Route => {
   const q = new URLSearchParams(window.location.search);
   const t = q.get("t") as VisitTab | null;
-  return { p: q.get("p") ?? undefined, v: q.get("v") ?? undefined, t: t && ["files", "slots", "xrays", "scans"].includes(t) ? t : "slots" };
+  return {
+    p: q.get("p") ?? undefined,
+    v: q.get("v") ?? undefined,
+    t: t && TABS.includes(t) ? t : "slots",
+  };
 };
 
-/** Dentera Imaging: the app shell (top bar, patient list, patient page). */
+/** Dentera Imaging: the app shell (side rail, patients page, patient page). */
 export function ImagingApp(props: {
   linkKey: string;
   local?: boolean;
   renderTab: (tab: VisitTab, ctx: PatientContext, app: AppContext) => ReactNode;
   renderActions?: (ctx: PatientContext, app: AppContext) => ReactNode;
+  renderPosts?: (ctx: PatientContext, app: AppContext) => ReactNode;
 }) {
   return (
     <DialogsProvider>
@@ -33,38 +71,56 @@ export function ImagingApp(props: {
   );
 }
 
-function Shell({ linkKey, local, renderTab, renderActions }: Parameters<typeof ImagingApp>[0]) {
+function Shell({
+  linkKey,
+  local,
+  renderTab,
+  renderActions,
+  renderPosts,
+}: Parameters<typeof ImagingApp>[0]) {
   const toast = useToast();
-  const repo = useMemo<Repo>(() => (local ? new LocalRepo() : new ApiRepo(linkKey)), [linkKey, local]);
-  const queue = useMemo(() => new UploadQueue(repo, local ? `local-${linkKey}` : linkKey), [repo, linkKey, local]);
+  const repo = useMemo<Repo>(
+    () => (local ? new LocalRepo() : new ApiRepo(linkKey)),
+    [linkKey, local],
+  );
+  const queue = useMemo(
+    () => new UploadQueue(repo, local ? `local-${linkKey}` : linkKey),
+    [repo, linkKey, local],
+  );
   const [me, setMe] = useState<Me | null>(null);
   const [patients, setPatients] = useState<Patient[]>([]);
+  const [caseTypes, setCaseTypes] = useState<string[]>(DEFAULT_CASE_TYPES);
   const [loading, setLoading] = useState(true);
   const [fatal, setFatal] = useState<string | null>(null);
   const [route, setRoute] = useState<Route>({ t: "slots" });
-  const [query, setQuery] = useState("");
-  const [drawer, setDrawer] = useState(false);
+  const [wide, setWide] = useState(false);
   const [creating, setCreating] = useState(false);
   const [hide, setHide] = useState(false);
   const [online, setOnline] = useState(true);
   const [q, setQ] = useState<QueueState>({ waiting: 0, failed: 0, items: [] });
   const [filesVersion, setFilesVersion] = useState(0);
 
-  const navigate = useCallback((to: Partial<Route>, replace = false) => {
-    setRoute((r) => {
-      const next = { ...r, ...to };
-      if ("p" in to && !("v" in to)) next.v = undefined;
-      const s = new URLSearchParams();
-      if (next.p) s.set("p", next.p);
-      if (next.v) s.set("v", next.v);
-      if (next.t !== "slots") s.set("t", next.t);
-      if (local) s.set("local", "1");
-      const url = `${window.location.pathname}${s.toString() ? `?${s}` : ""}`;
-      if (replace) window.history.replaceState(null, "", url);
-      else window.history.pushState(null, "", url);
-      return next;
-    });
-  }, [local]);
+  const navigate = useCallback(
+    (to: Partial<Route>) => {
+      setRoute((r) => {
+        const next = { ...r, ...to };
+        if ("p" in to && !("v" in to)) next.v = undefined;
+        const s = new URLSearchParams();
+        if (next.p) s.set("p", next.p);
+        if (next.v) s.set("v", next.v);
+        if (next.t !== "slots") s.set("t", next.t);
+        if (local) s.set("local", "1");
+        window.history.pushState(
+          null,
+          "",
+          `${window.location.pathname}${s.toString() ? `?${s}` : ""}`,
+        );
+        return next;
+      });
+      window.scrollTo(0, 0);
+    },
+    [local],
+  );
 
   useEffect(() => {
     setRoute(readRoute());
@@ -72,8 +128,9 @@ function Shell({ linkKey, local, renderTab, renderActions }: Parameters<typeof I
     window.addEventListener("popstate", pop);
     try {
       setHide(localStorage.getItem("im-hide") === "1");
+      setWide(localStorage.getItem("im-rail") === "1");
     } catch {
-      // Storage blocked: details stay shown.
+      // Storage blocked: defaults.
     }
     const on = () => setOnline(navigator.onLine);
     on();
@@ -103,13 +160,20 @@ function Shell({ linkKey, local, renderTab, renderActions }: Parameters<typeof I
       .me()
       .then((m) => {
         setMe(m);
-        if (!m.ready) setFatal("no-folder");
-        else void loadPatients();
+        if (!m.ready) return setFatal("no-folder");
+        void loadPatients();
+        void repo
+          .caseTypes()
+          .then(setCaseTypes)
+          .catch(() => undefined);
       })
-      .catch((e) => (e instanceof RepoError && e.code === "signed-out" ? window.location.reload() : setFatal(e instanceof RepoError ? e.code : "server")));
+      .catch((e) =>
+        e instanceof RepoError && e.code === "signed-out"
+          ? window.location.reload()
+          : setFatal(e instanceof RepoError ? e.code : "server"),
+      );
   }, [repo, loadPatients]);
 
-  // The list refreshes when the window is back in focus (others may have changed things).
   useEffect(() => {
     const focus = () => me?.ready && void loadPatients();
     window.addEventListener("focus", focus);
@@ -121,22 +185,33 @@ function Shell({ linkKey, local, renderTab, renderActions }: Parameters<typeof I
     () =>
       queue.onDone((file) => {
         if (file.patientId === route.p) setFilesVersion((n) => n + 1);
-        setPatients((ps) => ps.map((p) => (p.id === file.patientId ? { ...p, updatedAt: new Date().toISOString() } : p)));
+        setPatients((ps) =>
+          ps.map((p) =>
+            p.id === file.patientId
+              ? { ...p, updatedAt: new Date().toISOString() }
+              : p,
+          ),
+        );
       }),
-    [queue, route.p]
+    [queue, route.p],
   );
 
-  const setHidden = (v: boolean) => {
-    setHide(v);
+  const remember = (k: string, v: boolean) => {
     try {
-      localStorage.setItem("im-hide", v ? "1" : "0");
+      localStorage.setItem(k, v ? "1" : "0");
     } catch {
-      // Not kept; fine.
+      // Not kept.
     }
   };
-  const doctors = useMemo(() => [...new Set(patients.map((p) => p.doctor).filter(Boolean))].sort(), [patients]);
+  const setHidden = (v: boolean) => (setHide(v), remember("im-hide", v));
+  const doctors = useMemo(
+    () => [...new Set(patients.map((p) => p.doctor).filter(Boolean))].sort(),
+    [patients],
+  );
   const signOut = async () => {
-    await fetch(`/api/imaging/${linkKey}/login`, { method: "DELETE" }).catch(() => undefined);
+    await fetch(`/api/imaging/${linkKey}/login`, { method: "DELETE" }).catch(
+      () => undefined,
+    );
     window.location.reload();
   };
 
@@ -144,123 +219,171 @@ function Shell({ linkKey, local, renderTab, renderActions }: Parameters<typeof I
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="im-card max-w-md p-6 text-center">
-          <AlertTriangle className="mx-auto h-8 w-8" style={{ color: "var(--im-warn)" }} />
+          <AlertTriangle
+            className="mx-auto h-8 w-8"
+            style={{ color: "var(--im-warn)" }}
+          />
           <p className="mt-3 font-bold">{errorText(fatal)}</p>
         </div>
       </div>
     );
-  const app: AppContext | null = me ? { repo, queue, me, linkKey, pending: q.items } : null;
-
-  const list = (
-    <PatientList
-      patients={patients}
-      loading={loading}
-      selectedId={route.p}
-      query={query}
-      onQuery={setQuery}
-      hide={hide}
-      onSelect={(id) => {
-        navigate({ p: id });
-        setDrawer(false);
-      }}
-      onNew={() => setCreating(true)}
-    />
-  );
+  const app: AppContext | null = me
+    ? { repo, queue, me, linkKey, pending: q.items }
+    : null;
 
   return (
-    <div className="flex h-screen flex-col">
-      {/* Top bar */}
-      <header className="flex h-16 flex-shrink-0 items-center gap-2 border-b px-2 sm:px-4" style={{ background: "var(--im-surface)", borderColor: "var(--im-line)" }}>
-        <button className="im-icon-btn min-[900px]:hidden" onClick={() => setDrawer(true)} aria-label="قائمة المرضى">
-          <Menu className="h-5 w-5" />
-        </button>
-        <div className="flex items-baseline gap-2">
-          <span className="im-brand-text text-2xl font-black">دنتيرا</span>
-          <span className="im-ink2 hidden text-sm font-semibold sm:inline">ملف التصوير</span>
-        </div>
-        <label className="relative mx-2 hidden max-w-sm flex-1 md:block">
-          <span className="sr-only">بحث عام</span>
-          <Search className="im-muted pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2" />
-          <input
-            className="im-input !ps-9"
-            placeholder="ابحث باسم المريض أو رقم الملف"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              if (window.innerWidth < 900) setDrawer(true);
-            }}
-          />
-        </label>
-        <div className="ms-auto flex items-center gap-1">
-          <SyncChip online={online} q={q} local={repo.kind === "local"} onRetry={() => void queue.retryFailed()} />
-          {me && (
-            <span className="im-ink2 hidden px-2 text-sm font-semibold sm:inline" title={me.folder}>
-              {me.name}
-            </span>
-          )}
-          <button className="im-icon-btn" onClick={() => void signOut()} aria-label="تسجيل الخروج" title="تسجيل الخروج">
-            <LogOut className="h-5 w-5" />
+    <div className="flex min-h-screen">
+      {/* Side rail (the start side): the mark, the menu, upload status and the signed-in person. */}
+      <aside
+        className={`sticky top-0 flex h-screen flex-shrink-0 flex-col border-e py-3 transition-[width] ${wide ? "w-52" : "w-[60px]"}`}
+        style={{
+          background: "var(--im-surface)",
+          borderColor: "var(--im-line)",
+        }}
+      >
+        <div
+          className={`flex items-center gap-2 px-3 ${wide ? "justify-between" : "flex-col"}`}
+        >
+          <span className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/dentera-mark.svg"
+              alt="دنتيرا"
+              className="h-7 w-auto"
+            />
+            {wide && (
+              <span className="text-sm font-extrabold">ملف التصوير</span>
+            )}
+          </span>
+          <button
+            className="im-icon-btn !h-8 !w-8"
+            onClick={() => (setWide(!wide), remember("im-rail", !wide))}
+            aria-label={wide ? "تصغير القائمة" : "توسيع القائمة"}
+          >
+            {wide ? (
+              <ChevronRight className="h-4 w-4" />
+            ) : (
+              <ChevronLeft className="h-4 w-4" />
+            )}
           </button>
         </div>
-      </header>
-
-      <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-80 flex-shrink-0 border-e min-[900px]:block" style={{ background: "var(--im-surface)", borderColor: "var(--im-line)" }}>
-          {list}
-        </aside>
-        {drawer && (
-          <div className="fixed inset-0 z-40 bg-black/40 min-[900px]:hidden" onClick={(e) => e.target === e.currentTarget && setDrawer(false)}>
-            <div className="flex h-full w-[min(22rem,88vw)] flex-col" style={{ background: "var(--im-surface)" }}>
-              <div className="flex justify-end p-1">
-                <button className="im-icon-btn" onClick={() => setDrawer(false)} aria-label="إغلاق">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <div className="min-h-0 flex-1">{list}</div>
-            </div>
-          </div>
+        {wide && (
+          <p className="im-muted mt-4 px-4 text-[11px] font-bold">القائمة</p>
         )}
-        <main className="im-scroll min-w-0 flex-1 overflow-y-auto">
-          {route.p && app ? (
-            <PatientPage
-              key={route.p}
-              repo={repo}
-              patientId={route.p}
-              visitId={route.v}
-              tab={route.t}
-              hide={hide}
-              onHide={setHidden}
-              doctors={doctors}
-              filesVersion={filesVersion}
-              onNavigate={(to) => navigate(to)}
-              onPatientChanged={(p) => setPatients((ps) => ps.map((x) => (x.id === p.id ? { ...x, ...p } : x)))}
-              onPatientDeleted={(id) => {
-                setPatients((ps) => ps.filter((x) => x.id !== id));
-                navigate({ p: undefined });
-              }}
-              renderTab={(tab, ctx) => renderTab(tab, ctx, app)}
-              renderActions={renderActions ? (ctx) => renderActions(ctx, app) : undefined}
-            />
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-              <p className="text-lg font-bold">اختر مريضاً من القائمة</p>
-              <p className="im-muted text-sm">أو أضف مريضاً جديداً. كل الملفات تُحفظ في Google Drive دنتيرا{me?.folder ? ` (مجلد «${me.folder}»)` : ""}.</p>
-              <div className="flex gap-2">
-                <button className="im-btn min-[900px]:hidden" onClick={() => setDrawer(true)}>
-                  قائمة المرضى
-                </button>
-                <button className="im-btn im-btn-primary" onClick={() => setCreating(true)}>
-                  مريض جديد
-                </button>
-              </div>
+        <nav className="mt-2 flex flex-col gap-1 px-2">
+          <button
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold ${!route.p ? "bg-[var(--im-surface-2)]" : "im-ink2 hover:bg-[var(--im-surface-2)]"}`}
+            onClick={() => navigate({ p: undefined })}
+            aria-current={!route.p ? "page" : undefined}
+            title="المرضى"
+          >
+            <Users className="h-5 w-5 flex-shrink-0" />
+            {wide && "المرضى"}
+          </button>
+        </nav>
+        <div className="mt-auto flex flex-col gap-2 px-2">
+          <SyncChip
+            online={online}
+            q={q}
+            local={repo.kind === "local"}
+            wide={wide}
+            onRetry={() => void queue.retryFailed()}
+          />
+          {me && (
+            <div
+              className={`flex items-center gap-2 border-t pt-3 ${wide ? "px-1" : "flex-col"}`}
+              style={{ borderColor: "var(--im-line)" }}
+            >
+              <span
+                className="im-avatar !h-9 !w-9"
+                style={{
+                  background: "var(--im-brand)",
+                  color: "var(--im-on-brand)",
+                }}
+                title={me.name}
+              >
+                {initials(me.name)}
+              </span>
+              {wide && (
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold">
+                    {me.name}
+                  </span>
+                  <span className="im-muted block truncate text-[11px]">
+                    {me.role === "doctor" ? "طبيب" : "مساعد"}
+                  </span>
+                </span>
+              )}
+              <button
+                className="im-icon-btn !h-9 !w-9"
+                onClick={() => void signOut()}
+                aria-label="تسجيل الخروج"
+                title="تسجيل الخروج"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
             </div>
           )}
-        </main>
-      </div>
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1">
+        {route.p && app ? (
+          <PatientPage
+            key={route.p}
+            repo={repo}
+            patientId={route.p}
+            visitId={route.v}
+            tab={route.t}
+            hide={hide}
+            onHide={setHidden}
+            doctors={doctors}
+            caseTypes={caseTypes}
+            filesVersion={filesVersion}
+            onBack={() => navigate({ p: undefined })}
+            onNavigate={(to) => navigate(to)}
+            onPatientChanged={(p) =>
+              setPatients((ps) =>
+                ps.map((x) => (x.id === p.id ? { ...x, ...p } : x)),
+              )
+            }
+            onPatientDeleted={(id) => {
+              setPatients((ps) => ps.filter((x) => x.id !== id));
+              navigate({ p: undefined });
+            }}
+            renderTab={(tab, ctx) => renderTab(tab, ctx, app)}
+            renderActions={
+              renderActions ? (ctx) => renderActions(ctx, app) : undefined
+            }
+            renderPosts={
+              renderPosts ? (ctx) => renderPosts(ctx, app) : undefined
+            }
+          />
+        ) : (
+          <PatientsPage
+            repo={repo}
+            patients={patients}
+            loading={loading}
+            caseTypes={caseTypes}
+            onCaseTypes={setCaseTypes}
+            hide={hide}
+            onHide={setHidden}
+            onOpen={(id) => navigate({ p: id })}
+            onNew={() => setCreating(true)}
+            onPatientChanged={(p) =>
+              setPatients((ps) =>
+                ps.map((x) => (x.id === p.id ? { ...x, ...p } : x)),
+              )
+            }
+            onImported={() => void loadPatients()}
+          />
+        )}
+      </main>
 
       {creating && (
         <PatientForm
           doctors={doctors}
+          caseTypes={caseTypes}
           onClose={() => setCreating(false)}
           onSave={async (p) => {
             try {
@@ -279,32 +402,70 @@ function Shell({ linkKey, local, renderTab, renderActions }: Parameters<typeof I
   );
 }
 
-function SyncChip({ online, q, local, onRetry }: { online: boolean; q: QueueState; local: boolean; onRetry: () => void }) {
-  if (!online)
-    return (
-      <span className="im-chip" style={{ background: "var(--im-warn-soft)", color: "var(--im-warn)" }}>
-        <CloudOff className="h-3.5 w-3.5" />
-        غير متصل{q.waiting ? ` · بانتظار الرفع (${q.waiting})` : ""}
-      </span>
-    );
-  if (q.failed)
-    return (
-      <button className="im-chip" style={{ background: "var(--im-bad-soft)", color: "var(--im-bad)" }} onClick={onRetry} title="إعادة المحاولة">
-        <AlertTriangle className="h-3.5 w-3.5" />
-        تعذّر رفع {q.failed} · إعادة
-      </button>
-    );
-  if (q.waiting)
-    return (
-      <span className="im-chip" style={{ background: "var(--im-brand-soft)", color: "var(--im-brand-text)" }}>
-        <CloudUpload className="h-3.5 w-3.5" />
-        بانتظار الرفع ({q.waiting}){q.sending ? ` · ${Math.round(q.sending.progress * 100)}%` : ""}
-      </span>
-    );
+function SyncChip({
+  online,
+  q,
+  local,
+  wide,
+  onRetry,
+}: {
+  online: boolean;
+  q: QueueState;
+  local: boolean;
+  wide: boolean;
+  onRetry: () => void;
+}) {
+  const [Icon, text, color, bg, click] = !online
+    ? [
+        CloudOff,
+        `غير متصل${q.waiting ? ` · بانتظار الرفع (${q.waiting})` : ""}`,
+        "var(--im-warn)",
+        "var(--im-warn-soft)",
+        undefined,
+      ]
+    : q.failed
+      ? [
+          AlertTriangle,
+          `تعذّر رفع ${q.failed} · إعادة`,
+          "var(--im-bad)",
+          "var(--im-bad-soft)",
+          onRetry,
+        ]
+      : q.waiting
+        ? [
+            CloudUpload,
+            `بانتظار الرفع (${q.waiting})${q.sending ? ` · ${Math.round(q.sending.progress * 100)}%` : ""}`,
+            "var(--im-ink-2)",
+            "var(--im-brand-soft)",
+            undefined,
+          ]
+        : [
+            CheckCircle2,
+            local ? "محلي (تجريبي)" : "متزامن مع Google Drive",
+            "var(--im-good)",
+            "var(--im-good-soft)",
+            undefined,
+          ];
   return (
-    <span className="im-chip" style={{ background: "var(--im-good-soft)", color: "var(--im-good)" }}>
-      <CheckCircle2 className="h-3.5 w-3.5" />
-      {local ? "محلي (تجريبي)" : "متزامن مع Google Drive"}
-    </span>
+    <button
+      className={`relative flex items-center gap-2 rounded-xl px-2.5 py-2 text-start text-[11px] font-bold ${wide ? "" : "justify-center"}`}
+      style={{ color, background: bg }}
+      onClick={click}
+      title={text}
+      aria-label={text}
+      role="status"
+    >
+      <Icon className="h-4 w-4 flex-shrink-0" />
+      {wide ? (
+        text
+      ) : q.waiting || q.failed ? (
+        <span
+          className="absolute -end-1 -top-1 rounded-full px-1 text-[10px] text-white"
+          style={{ background: color }}
+        >
+          {q.waiting || q.failed}
+        </span>
+      ) : null}
+    </button>
   );
 }
