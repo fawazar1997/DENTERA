@@ -67,6 +67,10 @@ export interface StoredFile {
   slot?: SlotId | null;
   jaw?: Jaw;
   compressed?: { codec: "draco"; originalBytes: number; storedBytes: number };
+  /** The original scan file, kept next to the compressed one («حفظ الأصل»). */
+  original?: boolean;
+  /** Mesh details (scans and study models). */
+  triangles?: number;
   fileName: string;
   mime: string;
   size: number;

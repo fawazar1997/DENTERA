@@ -1,0 +1,267 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Box, Camera, Download, Eye, EyeOff, Loader2, RotateCcw, Trash2, Upload } from "lucide-react";
+import { RepoError } from "@/lib/imaging/client/repo";
+import { toBinaryStl } from "@/lib/imaging/mesh/core";
+import type { Jaw, StoredFile } from "@/lib/imaging/types";
+import type { AppContext } from "../ImagingApp";
+import type { PatientContext } from "../PatientPage";
+import { errorText, useConfirm, useToast } from "../ui";
+import { pickFiles } from "../photos/upload";
+import { onScanJobs, stepName, uploadScans, type ScanJob } from "./scanUpload";
+import { decodeScan, Viewer3D, type ViewerHandle, type ViewPreset } from "./Viewer3D";
+
+export const JAW_NAMES: Record<Jaw, string> = { upper: "علوي", lower: "سفلي", bite: "إطباق", other: "أخرى" };
+const mb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} ميجابايت` : `${Math.max(1, Math.round(n / 1024))} كيلوبايت`);
+const PRESETS: { id: ViewPreset; name: string }[] = [
+  { id: "front", name: "أمامي" },
+  { id: "top", name: "علوي" },
+  { id: "bottom", name: "سفلي" },
+  { id: "right", name: "يمين" },
+  { id: "left", name: "يسار" },
+];
+
+/** Study models option (built in the next step): kept per browser. */
+export function useAutoModels(): [boolean, (v: boolean) => void] {
+  const [v, setV] = useState(true);
+  useEffect(() => {
+    try {
+      setV(localStorage.getItem("im-auto-models") !== "0");
+    } catch {
+      // Default on.
+    }
+  }, []);
+  return [
+    v,
+    (x: boolean) => {
+      setV(x);
+      try {
+        localStorage.setItem("im-auto-models", x ? "1" : "0");
+      } catch {
+        // Not kept.
+      }
+    },
+  ];
+}
+
+/** «المسح ثلاثي الأبعاد»: the visit's scans (and study models) in one 3D view. */
+export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppContext; extra?: React.ReactNode }) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const viewer = useRef<ViewerHandle>(null);
+  const [jobs, setJobs] = useState<ScanJob[]>([]);
+  const [bytes, setBytes] = useState<Record<string, ArrayBuffer>>({});
+  const [hidden, setHidden] = useState<Record<string, boolean>>({});
+  const [stone, setStone] = useState(false);
+  const [info, setInfo] = useState<Record<string, { triangles: number; size: [number, number, number] }>>({});
+  const [over, setOver] = useState(false);
+  const [autoModels, setAutoModels] = useAutoModels();
+  useEffect(() => onScanJobs(setJobs), []);
+  const scans = useMemo(() => ctx.files.filter((f) => f.visitId === ctx.visit?.id && (f.kind === "scan" || f.kind === "studyModel") && !f.original), [ctx.files, ctx.visit?.id]);
+  const originals = ctx.files.filter((f) => f.visitId === ctx.visit?.id && f.original);
+  const pending = app.pending.filter((p) => p.meta.visitId === ctx.visit?.id && (p.meta.kind === "scan" || p.meta.kind === "studyModel"));
+  const myJobs = jobs.filter((j) => j.visitId === ctx.visit?.id);
+
+  useEffect(() => {
+    let alive = true;
+    for (const f of scans)
+      if (!bytes[f.id])
+        void app.repo
+          .fileBlob(f)
+          .then((b) => b.arrayBuffer())
+          .then((buf) => alive && setBytes((x) => ({ ...x, [f.id]: buf })))
+          .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scans, app.repo]);
+
+  const items = useMemo(() => scans.filter((f) => bytes[f.id]).map((f) => ({ id: f.id, bytes: bytes[f.id], visible: !hidden[f.id] })), [scans, bytes, hidden]);
+  const drop = async (files: File[]) => {
+    const ok = files.filter((f) => /\.(stl|ply|obj)$/i.test(f.name));
+    if (ok.length < files.length) toast("تُقبل ملفات STL و PLY و OBJ فقط.", "error");
+    if (ok.length) await uploadScans(ok, ctx, app);
+  };
+  const run = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      await ctx.reloadFiles();
+    } catch (e) {
+      toast(errorText(e instanceof RepoError ? e.code : ""), "error");
+    }
+  };
+  const downloadStl = async (f: StoredFile) => {
+    const g = await decodeScan(f.id, bytes[f.id]);
+    const idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: g.getAttribute("position").count }, (_, i) => i);
+    const stl = toBinaryStl({ positions: g.getAttribute("position").array as Float32Array, indices: idx });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([stl.slice().buffer as ArrayBuffer], { type: "model/stl" }));
+    a.download = f.fileName.replace(/\.drc$/i, "") + ".stl";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  const exportPng = () => {
+    const url = viewer.current?.png();
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `مسح-${ctx.patient.fileNo}-${ctx.visit?.date}.png`;
+    a.click();
+  };
+
+  const empty = scans.length === 0 && !pending.length && !myJobs.length;
+  return (
+    <div
+      className={`space-y-3 rounded-2xl ${over ? "im-dropzone" : ""}`}
+      onDragOver={(e) => {
+        if ([...e.dataTransfer.types].includes("Files")) {
+          e.preventDefault();
+          e.stopPropagation();
+          setOver(true);
+        }
+      }}
+      onDragLeave={(e) => e.currentTarget === e.target && setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(false);
+        void drop([...e.dataTransfer.files]);
+      }}
+    >
+      {empty ? (
+        <div className="im-card flex flex-col items-center gap-3 px-6 py-12 text-center">
+          <Box className="im-muted h-10 w-10" />
+          <p className="max-w-lg text-sm leading-7">اسحب ملفات STL أو PLY أو OBJ هنا أو اخترها من جهازك. يُضغط كل مسح داخل المتصفح قبل حفظه.</p>
+          <button className="im-btn im-btn-primary" onClick={() => void pickFiles(".stl,.ply,.obj", true).then(drop)}>
+            <Upload className="h-4 w-4" />
+            اختيار ملفات
+          </button>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={autoModels} onChange={(e) => setAutoModels(e.target.checked)} />
+            إنشاء نماذج دراسية تلقائياً — على قواعد تقويمية فور رفع مسح علوي وسفلي
+          </label>
+        </div>
+      ) : (
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          <section className="im-card overflow-hidden">
+            <div className="im-scroll flex flex-wrap items-center gap-1 overflow-x-auto border-b p-2" style={{ borderColor: "var(--im-line)" }}>
+              {PRESETS.map((p) => (
+                <button key={p.id} className="im-btn im-btn-sm" onClick={() => viewer.current?.view(p.id)}>
+                  {p.name}
+                </button>
+              ))}
+              <button className="im-icon-btn" onClick={() => viewer.current?.reset()} aria-label="إعادة الضبط" title="إعادة الضبط">
+                <RotateCcw className="h-4 w-4" />
+              </button>
+              <span className="ms-auto flex gap-1">
+                <button className={`im-btn im-btn-sm ${!stone ? "im-btn-primary" : ""}`} onClick={() => setStone(false)}>
+                  ألوان الماسح
+                </button>
+                <button className={`im-btn im-btn-sm ${stone ? "im-btn-primary" : ""}`} onClick={() => setStone(true)}>
+                  جبس
+                </button>
+                <button className="im-icon-btn" onClick={exportPng} aria-label="تصدير صورة" title="تصدير صورة">
+                  <Camera className="h-4 w-4" />
+                </button>
+              </span>
+            </div>
+            <div className="relative h-[min(65vh,560px)] bg-[var(--im-surface-2)]">
+              <Viewer3D ref={viewer} items={items} stone={stone} onInfo={(id, i) => setInfo((x) => ({ ...x, [id]: i }))} />
+              {scans.length > 0 && !items.length && (
+                <p className="im-muted absolute inset-0 flex items-center justify-center gap-2 text-sm">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  جارٍ تحميل المسح…
+                </p>
+              )}
+            </div>
+          </section>
+          <aside className="space-y-2">
+            <div className="im-card flex flex-wrap items-center gap-2 p-3">
+              <button className="im-btn im-btn-sm" onClick={() => void pickFiles(".stl,.ply,.obj", true).then(drop)}>
+                <Upload className="h-4 w-4" />
+                رفع مسح
+              </button>
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" checked={autoModels} onChange={(e) => setAutoModels(e.target.checked)} />
+                نماذج دراسية تلقائياً
+              </label>
+            </div>
+            {myJobs.map((j) => (
+              <div key={j.id} className="im-card p-3 text-sm">
+                <p className="truncate font-semibold" dir="ltr">
+                  {j.name}
+                </p>
+                <p className="im-muted flex items-center gap-1 text-xs" style={j.error ? { color: "var(--im-bad)" } : undefined}>
+                  {!j.error && <Loader2 className="h-3 w-3 animate-spin" />}
+                  {j.error ?? `جارٍ ${stepName(j.step)}…`}
+                </p>
+              </div>
+            ))}
+            {pending.map((p) => (
+              <div key={p.id} className="im-card p-3 text-sm">
+                <p className="truncate font-semibold" dir="ltr">
+                  {p.meta.name}
+                </p>
+                <p className="im-muted text-xs">{p.state === "failed" ? "تعذّر الرفع" : `جارٍ الرفع ${Math.round(p.progress * 100)}%`}</p>
+              </div>
+            ))}
+            {scans.map((f) => (
+              <div key={f.id} className="im-card space-y-2 p-3 text-sm">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold" dir="ltr" title={f.fileName}>
+                      {f.fileName}
+                    </p>
+                    <p className="im-muted text-xs">{f.kind === "studyModel" ? "نموذج دراسي" : "مسح"}</p>
+                  </div>
+                  <button className="im-icon-btn !h-9 !w-9" onClick={() => setHidden((h) => ({ ...h, [f.id]: !h[f.id] }))} aria-label={hidden[f.id] ? "إظهار" : "إخفاء"}>
+                    {hidden[f.id] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                <label className="flex items-center gap-2 text-xs">
+                  الفك
+                  <select className="im-input !min-h-[36px] py-1 text-xs" value={f.jaw ?? "other"} onChange={(e) => void run(() => app.repo.updateFile(f.id, { jaw: e.target.value as Jaw }))}>
+                    {(Object.keys(JAW_NAMES) as Jaw[]).map((j) => (
+                      <option key={j} value={j}>
+                        {JAW_NAMES[j]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {f.compressed && (
+                  <p className="text-xs" style={{ color: "var(--im-good)" }}>
+                    تم الضغط: {mb(f.compressed.originalBytes)} ← {mb(f.compressed.storedBytes)}
+                  </p>
+                )}
+                {info[f.id] && (
+                  <p className="im-muted text-xs">
+                    {info[f.id].triangles.toLocaleString("en-US")} مثلث · <span dir="ltr">{info[f.id].size.map((n) => n.toFixed(1)).join(" × ")} mm</span>
+                  </p>
+                )}
+                <div className="flex gap-1">
+                  <button className="im-btn im-btn-sm" disabled={!bytes[f.id]} onClick={() => void downloadStl(f)}>
+                    <Download className="h-4 w-4" />
+                    تنزيل STL
+                  </button>
+                  <button
+                    className="im-icon-btn !h-9 !w-9"
+                    aria-label="حذف"
+                    onClick={async () => {
+                      if (await confirm({ title: "حذف المسح", text: `يُنقل «${f.fileName}» إلى سلة Google Drive.`, ok: "حذف", danger: true })) await run(() => app.repo.trashFile(f.id));
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {originals.length > 0 && <p className="im-muted px-1 text-xs">{originals.length} ملف أصلي محفوظ بجانب المضغوط (في تبويب الملفات).</p>}
+            {extra}
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

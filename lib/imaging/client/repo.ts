@@ -18,6 +18,8 @@ export type NewFile = {
   width?: number;
   height?: number;
   originalBytes?: number;
+  original?: boolean;
+  triangles?: number;
 };
 
 export interface PatientsRepo {
@@ -275,6 +277,8 @@ export class LocalRepo implements Repo {
       slot,
       jaw: meta.jaw,
       compressed: meta.originalBytes ? { codec: "draco", originalBytes: meta.originalBytes, storedBytes: blob.size } : undefined,
+      original: meta.original,
+      triangles: meta.triangles,
       fileName: meta.name,
       mime: meta.mime,
       size: blob.size,
