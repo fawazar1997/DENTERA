@@ -376,6 +376,7 @@ function Shell({
               )
             }
             onImported={() => void loadPatients()}
+            queue={queue}
           />
         )}
       </main>

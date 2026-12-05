@@ -1,12 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { UploadQueue } from "@/lib/imaging/client/uploads";
+import { createSampleData } from "./seed";
 import {
   ArrowUpDown,
   ChevronLeft,
   Eye,
   FileUp,
   Filter,
+  FlaskConical,
   Plus,
   Search,
   Tag,
@@ -70,7 +73,9 @@ export function PatientsPage({
   onNew,
   onPatientChanged,
   onImported,
+  queue,
 }: {
+  queue?: UploadQueue;
   repo: Repo;
   patients: Patient[];
   loading: boolean;
@@ -145,6 +150,20 @@ export function PatientsPage({
         <h1 className="text-2xl font-extrabold">المرضى</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Switch on={hide} onChange={onHide} label="إخفاء التفاصيل" />
+          {repo.kind === "local" && queue && (
+            <button
+              className="im-btn"
+              style={{ borderRadius: 999 }}
+              onClick={() =>
+                void createSampleData(repo, queue, (st: string) => toast(`بيانات تجريبية: ${st}…`))
+                  .then(onImported)
+                  .catch(() => toast("تعذّر إنشاء البيانات التجريبية.", "error"))
+              }
+            >
+              <FlaskConical className="h-4 w-4" />
+              بيانات تجريبية
+            </button>
+          )}
           <button
             className="im-btn"
             style={{ borderRadius: 999 }}

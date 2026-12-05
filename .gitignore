@@ -31,3 +31,5 @@ next-env.d.ts
 /data/activity.local.json
 /data/esign.local.json
 /data/private-files/
+/test-results/
+/playwright-report/

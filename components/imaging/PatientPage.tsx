@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Archive,
   ArrowRight,
   CalendarDays,
   ChevronDown,
@@ -40,6 +41,7 @@ import { errorText, useConfirm, useToast } from "./ui";
 import { PatientForm } from "./PatientForm";
 import { VisitForm } from "./VisitForm";
 import { Switch } from "./PatientsPage";
+import { exportPatientZip } from "./exportZip";
 
 export type VisitTab = "files" | "slots" | "xrays" | "scans" | "ceph";
 export const VISIT_TABS: { id: VisitTab; name: string }[] = [
@@ -285,6 +287,21 @@ export function PatientPage({
     const next = visits[i + d];
     if (next) onNavigate({ v: next.id });
   };
+  const exportZip = async () => {
+    toast("جارٍ تجهيز ملف المريض…");
+    try {
+      const blob = await exportPatientZip(repo, patient, visits, files, () => undefined);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `ملف-${patient.fileNo}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } catch (e) {
+      toast(errorText(e instanceof RepoError ? e.code : ""), "error");
+    }
+  };
   const toggleFull = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else
@@ -360,6 +377,14 @@ export function PatientPage({
               </span>
             )}
           </span>
+          <button
+            className="im-icon-btn !h-9 !w-9"
+            onClick={() => void exportZip()}
+            aria-label="تصدير ملف المريض"
+            title="تصدير ملف المريض (zip)"
+          >
+            <Archive className="h-4 w-4" />
+          </button>
           <button
             className="im-icon-btn !h-9 !w-9"
             onClick={() => setEditing(true)}

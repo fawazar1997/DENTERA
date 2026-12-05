@@ -7,9 +7,7 @@ import type { AppContext } from "../ImagingApp";
 import type { PatientContext } from "../PatientPage";
 import { useConfirm } from "../ui";
 import { useThumb } from "../photos/thumbs";
-import { POSTS_CHANGED } from "./PostComposer";
-
-export const OPEN_POST = "im-open-post";
+import { OPEN_POST, POSTS_CHANGED } from "./events";
 
 /** The patient's saved posts (the «المنشورات» column); a post opens again in the composer. */
 export function PostsList({ ctx, app }: { ctx: PatientContext; app: AppContext }) {

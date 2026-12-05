@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { ChevronDown, FileText, Sparkles, Upload } from "lucide-react";
-import { ReportModal } from "./report/ReportModal";
+import dynamic from "next/dynamic";
 import type { Post } from "@/lib/imaging/types";
-import { PostComposer } from "./posts/PostComposer";
-import { OPEN_POST } from "./posts/PostsList";
+const PostComposer = dynamic(() => import("./posts/PostComposer").then((m) => m.PostComposer), { ssr: false });
+const ReportModal = dynamic(() => import("./report/ReportModal").then((m) => m.ReportModal), { ssr: false });
+import { OPEN_POST } from "./posts/events";
 import type { AppContext } from "./ImagingApp";
 import type { PatientContext } from "./PatientPage";
 import { pickFiles, uploadBatch } from "./photos/upload";

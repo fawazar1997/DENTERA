@@ -4,8 +4,11 @@ import type { ReactNode } from "react";
 import type { AppContext } from "./ImagingApp";
 import type { PatientContext, VisitTab } from "./PatientPage";
 import { FilesTab, SlotsTab, XraysTab } from "./photos/Slots";
-import { ScansTab } from "./scans/ScansTab";
+import dynamic from "next/dynamic";
 import "./scans/scanUpload";
+
+// three.js is loaded only when the 3D tab opens.
+const ScansTab = dynamic(() => import("./scans/ScansTab").then((m) => m.ScansTab), { ssr: false, loading: () => <p className="im-muted p-8 text-center text-sm">جارٍ التحميل…</p> });
 
 /** One visit tab. */
 export function VisitTabs({ tab, ctx, app }: { tab: VisitTab; ctx: PatientContext; app: AppContext }): ReactNode {

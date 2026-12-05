@@ -12,7 +12,7 @@ import { fullBlob, useThumb } from "../photos/thumbs";
 import { areas, drawPost, SIZES, type Side } from "./render";
 
 type Pick = NonNullable<Post["before"]>;
-export const POSTS_CHANGED = "im-posts-changed";
+import { POSTS_CHANGED } from "./events";
 
 /** «إنشاء منشور»: a two-step wizard (المحتوى ← التصدير) with a live preview. */
 export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext; app: AppContext; post?: Post; onClose: () => void }) {
