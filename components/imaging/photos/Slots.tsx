@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   ArrowLeftRight,
   Expand,
@@ -28,7 +28,7 @@ import type { PatientContext } from "../PatientPage";
 import { errorText, useConfirm, useToast } from "../ui";
 import { Lightbox } from "./Lightbox";
 import { SlotArt } from "./SlotArt";
-import { useObjectUrl, useThumb } from "./thumbs";
+import { useObjectUrl, useThumb, useThumbState } from "./thumbs";
 import {
   DRAG_TYPE,
   pickFiles,
@@ -117,8 +117,25 @@ function SlotCell({
   const confirm = useConfirm();
   const [over, setOver] = useState(false);
   const [menu, setMenu] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  // The menu closes on a click outside it, or Esc (not on mouse-leave: tablets have no hover).
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !cardRef.current?.contains(e.target as Node)) {
+        setMenu(false);
+        setMoveMenu(false);
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [menu]);
   const [moveMenu, setMoveMenu] = useState(false);
-  const thumb = useThumb(app.repo, file);
+  const { url: thumb, failed: noThumb } = useThumbState(app.repo, file);
   const pending = app.pending.find(
     (p) => p.meta.visitId === ctx.visit?.id && p.meta.slot === slot,
   );
@@ -147,7 +164,8 @@ function SlotCell({
   return (
     <figure className="min-w-0">
       <div
-        className={`group relative overflow-hidden rounded-xl border border-dashed ${aspect} ${over ? "im-dropzone" : ""}`}
+        ref={cardRef}
+        className={`group relative rounded-xl border border-dashed ${aspect} ${over ? "im-dropzone" : ""}`}
         style={{
           background: "var(--im-surface-2)",
           borderColor: "var(--im-line)",
@@ -166,7 +184,7 @@ function SlotCell({
         {file ? (
           <>
             <button
-              className="absolute inset-0 flex items-center justify-center bg-[var(--im-surface-2)]"
+              className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-xl bg-[var(--im-surface-2)]"
               draggable
               onDragStart={(e) => {
                 e.dataTransfer.setData(DRAG_TYPE, file.id);
@@ -184,6 +202,14 @@ function SlotCell({
                   className="h-full w-full object-cover"
                   style={{ transform: transformOf(file) }}
                 />
+              ) : noThumb ? (
+                <span className="flex flex-col items-center gap-1 p-2 text-center">
+                  <FileQuestion className="im-muted h-7 w-7" />
+                  <span className="im-ink2 max-w-full truncate text-[11px] font-semibold" dir="ltr">
+                    {file.fileName}
+                  </span>
+                  <span className="im-muted text-[10px]">لا تتوفر معاينة</span>
+                </span>
               ) : (
                 <span className="im-muted text-xs">جارٍ التحميل…</span>
               )}
@@ -199,8 +225,7 @@ function SlotCell({
             {menu && (
               <div
                 role="menu"
-                className="im-card absolute end-1 top-11 z-20 w-52 p-1 text-sm shadow-xl"
-                onMouseLeave={() => (setMenu(false), setMoveMenu(false))}
+                className="im-card absolute end-1 top-11 z-30 max-h-[60vh] w-52 overflow-y-auto p-1 text-sm shadow-xl"
               >
                 {moveMenu ? (
                   <>
@@ -301,7 +326,7 @@ function SlotCell({
             )}
           </>
         ) : pending ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--im-surface-2)]">
+          <div className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden rounded-xl bg-[var(--im-surface-2)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {pendingUrl && (
               <img
@@ -318,7 +343,7 @@ function SlotCell({
           </div>
         ) : (
           <button
-            className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-3 text-[var(--im-slot)] hover:bg-[var(--im-brand-soft)]"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-xl p-3 text-[var(--im-slot)] hover:bg-[var(--im-brand-soft)]"
             onClick={() => void pick()}
             aria-label={`إضافة صورة: ${name}`}
           >
@@ -487,7 +512,7 @@ function ReviewStrip({
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-bold">تمت الفرزة — راجع وصحح بالسحب</p>
         <button
-          className="im-icon-btn !h-9 !w-9"
+          className="im-icon-btn !h-8 !w-8"
           onClick={onClose}
           aria-label="إغلاق"
         >

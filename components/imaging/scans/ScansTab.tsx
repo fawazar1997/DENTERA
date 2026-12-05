@@ -308,7 +308,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                     </p>
                     <p className="im-muted text-xs">{f.kind === "studyModel" ? `نموذج دراسي ${f.jaw === "upper" ? "علوي" : "سفلي"}` : "مسح"}</p>
                   </div>
-                  <button className="im-icon-btn !h-9 !w-9" onClick={() => setHidden((h) => ({ ...h, [f.id]: !h[f.id] }))} aria-label={hidden[f.id] ? "إظهار" : "إخفاء"}>
+                  <button className="im-icon-btn !h-8 !w-8" onClick={() => setHidden((h) => ({ ...h, [f.id]: !h[f.id] }))} aria-label={hidden[f.id] ? "إظهار" : "إخفاء"}>
                     {hidden[f.id] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
@@ -339,7 +339,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                     {f.kind === "studyModel" ? "تنزيل للطباعة" : "تنزيل STL"}
                   </button>
                   <button
-                    className="im-icon-btn !h-9 !w-9"
+                    className="im-icon-btn !h-8 !w-8"
                     aria-label="حذف"
                     onClick={async () => {
                       if (await confirm({ title: "حذف المسح", text: `يُنقل «${f.fileName}» إلى سلة Google Drive.`, ok: "حذف", danger: true })) await run(() => app.repo.trashFile(f.id));

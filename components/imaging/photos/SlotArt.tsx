@@ -81,13 +81,51 @@ const PROFILE =
 const SMILE_ZOOM = `M16 60c10-14 26-20 44-20s34 6 44 20c-10 16-26 24-44 24S26 76 16 60z M22 60c12-6 26-8 38-8s26 2 38 8c-12 8-26 12-38 12S34 68 22 60z ${teethRow(30, 90, 54, 10, 8, true)} ${teethRow(36, 84, 70, 7, 8, false)}`;
 const INTRA = (shift: number, persp: number) =>
   `M10 40c20-10 80-10 100 0M10 82c20 10 80 10 100 0 ${gum(16 + shift, 104 + shift, 44, 7, true)} ${teethRow(16 + shift, 104 + shift, 44, 15, 7, true, persp)} ${gum(18 + shift, 102 + shift, 78, 7, false)} ${teethRow(18 + shift, 102 + shift, 78, 14, 7, false, persp)}`;
-const OPG =
-  "M10 34c8-6 18-8 28-6 8 2 14 2 22 0s14-2 22 0c10-2 20 0 28 6M12 36c-2 20 4 40 18 50 8 6 18 9 30 9s22-3 30-9c14-10 20-30 18-50" +
-  `${teethRow(24, 96, 52, 10, 12, true)} ${teethRow(28, 92, 62, 9, 12, false)}` +
-  "M24 52c0-6-1-10-3-14M96 52c0-6 1-10 3-14M30 62c0 8 1 14 4 20M90 62c0 8-1 14-4 20";
-const CEPH =
-  "M78 14c-28 0-48 18-50 42-1 12 3 22 10 30l-1 10 8 4 2 12h10l6-8c8 2 15 1 21-2M78 14c18 1 30 14 31 30 0 6-1 11-3 15l6 9-6 3 2 9-5 3c-1 6-6 9-12 9" +
-  "M84 46a6 5 0 1 0 12 0a6 5 0 1 0-12 0M60 80c4 2 10 3 16 2M44 62c3-6 9-9 15-8M38 96c4 4 10 6 16 6M48 102v14M56 104v12";
+/** A panoramic: both jaws with condyles and coronoids, the nasal floor, and two rows of teeth with roots. */
+const OPG = (() => {
+  const out: string[] = [
+    "M8 44C4 56 6 70 13 80C24 93 42 99 60 99s36-6 47-19c7-10 9-24 5-36", // mandible (ramus to ramus)
+    "M8 44c2-6 6-9 10-8M112 44c-2-6-6-9-10-8", // condyles
+    "M18 52c3-5 5-9 4-14M102 52c-3-5-5-9-4-14", // coronoids / sigmoid notches
+    "M14 40C26 32 44 29 60 30s34 2 46 10", // the maxilla and zygomatic arches
+    "M48 32c2-6 22-6 24 0M60 25v8", // nasal floor and septum
+    "M24 84c10 7 22 10 36 10s26-3 36-10", // inferior border / canal
+  ];
+  const n = 12;
+  for (let i = 0; i < n; i++) {
+    const w = 68 / n;
+    const x = 26 + i * w;
+    const c = x + w / 2;
+    const dy = Math.abs(i - (n - 1) / 2) * 0.7; // the curve of the occlusal plane
+    const up = 52 - dy;
+    const lo = 55 - dy;
+    // Upper tooth: crown, then a tapered root up.
+    out.push(`M${f(x + 0.6)} ${f(up)}c0-4 1-6 ${f(w / 2 - 0.6)}-6s${f(w / 2 - 0.6)} 2 ${f(w / 2 - 0.6)} 6z M${f(x + 1.4)} ${f(up - 5)}l${f(w / 2 - 1.4)}-11l${f(w / 2 - 1.4)} 11`);
+    // Lower tooth: crown, then a tapered root down.
+    out.push(`M${f(x + 0.8)} ${f(lo)}c0 4 1 6 ${f(w / 2 - 0.8)} 6s${f(w / 2 - 0.8)}-2 ${f(w / 2 - 0.8)}-6z M${f(x + 1.6)} ${f(lo + 5)}l${f(w / 2 - 1.6)} 12l${f(w / 2 - 1.6)}-12`);
+    void c;
+  }
+  return out.join(" ");
+})();
+
+/** A lateral cephalogram: the skull facing right, with orbit, nasal bone, teeth, mandible and neck. */
+const CEPH = [
+  "M34 86C20 74 15 52 22 36C30 18 50 9 70 11c16 2 27 12 29 25c1 5 0 9-2 12c-1 2 0 4 2 6", // cranium to nasion
+  "M99 54l6 10-3 1", // nasal bone and anterior nasal spine
+  "M102 65c1 3 0 5-2 6", // maxilla front
+  "M90 46a7 6 0 1 0-14 0a7 6 0 1 0 14 0", // orbit
+  "M74 56c6 3 14 3 22 0", // zygoma / orbital floor
+  "M58 62a3 3 0 1 0-6 0a3 3 0 1 0 6 0", // ear canal (porion)
+  "M34 86c6-4 12-8 20-10c4 4 4 8 2 12", // skull base and mastoid
+  // upper teeth (crowns) along the maxilla
+  "M100 71c-1 3-2 5-3 6M96 72c0 3-1 4-2 5M92 73v4M88 73v4M84 73v4M80 72v4M77 71v4M100 71H76",
+  // lower teeth
+  "M97 80c-1-2-2-3-2-4M93 80v-3M89 80v-3M85 80v-3M81 80v-3M78 79v-3M97 80H77",
+  // mandible: chin, menton, lower border, gonial angle, ramus, condyle, coronoid
+  "M97 80c2 4 2 9 0 13c-2 4-6 5-10 5c-8 0-16-2-22-4c-3-1-5-4-5-8c0-8 0-16 1-22c0-3 1-5 3-6M64 58c2 2 2 4 0 6M66 70c3-4 7-6 10-5",
+  // cervical vertebrae (C2–C4) and their spines
+  "M44 90h11v7H44zM43 101h12v7H43zM42 112h12v7H42zM44 93l-8-2M43 104l-8 0M42 115l-8 1",
+].join(" ");
 
 const ART: Record<SlotId, string> = {
   ex_front: `${FACE_FRONT} ${FACE_MOUTH}`,

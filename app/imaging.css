@@ -54,7 +54,7 @@
 .im-card { background: var(--im-surface); border: 1px solid var(--im-line); border-radius: 14px; }
 .im-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-  min-height: 44px; padding: 0 1rem; border-radius: 10px; font-weight: 600; font-size: 0.9rem;
+  min-height: 34px; padding: 0 0.8rem; border-radius: 9px; font-weight: 600; font-size: 0.8rem;
   border: 1px solid var(--im-line); background: var(--im-surface); color: var(--im-ink);
   transition: background 0.15s, border-color 0.15s;
 }
@@ -63,14 +63,14 @@
 .im-btn-primary { background: var(--im-brand); border-color: var(--im-brand); color: var(--im-on-brand); border-radius: 999px; }
 .im-btn-primary:hover { background: var(--im-brand-hover); }
 .im-btn-danger { color: var(--im-bad); }
-.im-btn-sm { min-height: 36px; padding: 0 0.7rem; font-size: 0.82rem; }
+.im-btn-sm { min-height: 30px; padding: 0 0.6rem; font-size: 0.76rem; }
 .im-icon-btn {
-  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px;
   border-radius: 10px; color: var(--im-ink-2); flex-shrink: 0;
 }
 .im-icon-btn:hover { background: var(--im-surface-2); color: var(--im-ink); }
 .im-input {
-  width: 100%; min-height: 44px; padding: 0.5rem 0.75rem; border-radius: 10px;
+  width: 100%; min-height: 38px; padding: 0.4rem 0.7rem; border-radius: 9px;
   border: 1px solid var(--im-line); background: var(--im-surface); color: var(--im-ink); font-size: 0.95rem;
 }
 .im-input:focus { outline: none; border-color: var(--im-brand-text); box-shadow: 0 0 0 3px var(--im-brand-soft); }
@@ -85,19 +85,19 @@
 .im-muted { color: var(--im-muted); }
 .im-ink2 { color: var(--im-ink-2); }
 .im-brand-text { color: var(--im-brand-text); }
-.im-tab { min-height: 44px; padding: 0 0.9rem; border-radius: 10px; font-weight: 600; font-size: 0.88rem; color: var(--im-ink-2); white-space: nowrap; }
+.im-tab { min-height: 34px; padding: 0 0.75rem; border-radius: 9px; font-weight: 600; font-size: 0.8rem; color: var(--im-ink-2); white-space: nowrap; }
 .im-tab:hover { background: var(--im-surface-2); }
 .im-tab[aria-selected="true"] { background: var(--im-brand); color: var(--im-on-brand); }
 /* Segmented tabs (as in the visit tabs): one bordered strip, the active one filled. */
 .im-seg { display: inline-flex; border: 1px solid var(--im-line); border-radius: 10px; overflow: hidden; background: var(--im-surface); }
-.im-seg > button { min-height: 38px; padding: 0 0.9rem; font-size: 0.85rem; font-weight: 700; color: var(--im-ink-2); white-space: nowrap; border-inline-start: 1px solid var(--im-line); }
+.im-seg > button { min-height: 30px; padding: 0 0.7rem; font-size: 0.78rem; font-weight: 700; color: var(--im-ink-2); white-space: nowrap; border-inline-start: 1px solid var(--im-line); }
 .im-seg > button:first-child { border-inline-start: 0; }
 .im-seg > button[aria-selected="true"] { background: var(--im-brand); color: var(--im-on-brand); border-radius: 8px; }
 .im-seg .im-count { margin-inline-start: 0.35rem; font-weight: 400; opacity: 0.6; }
 /* Underlined page tabs (patients: treatment / consultations). */
-.im-utab { padding: 0.5rem 0.25rem; margin-inline-end: 1.5rem; font-weight: 700; color: var(--im-muted); border-bottom: 2px solid transparent; }
+.im-utab { padding: 0.4rem 0.2rem; margin-inline-end: 1.25rem; font-weight: 700; font-size: 0.9rem; color: var(--im-muted); border-bottom: 2px solid transparent; }
 .im-utab[aria-selected="true"] { color: var(--im-ink); border-color: var(--im-brand); }
-.im-avatar { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; background: var(--im-surface-2); border: 1px solid var(--im-line); font-weight: 700; font-size: 0.85rem; color: var(--im-ink-2); flex-shrink: 0; }
+.im-avatar { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 999px; background: var(--im-surface-2); border: 1px solid var(--im-line); font-weight: 700; font-size: 0.78rem; color: var(--im-ink-2); flex-shrink: 0; }
 .im-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: var(--im-muted); }
 .im-dot-active { background: var(--im-accent); }
 .im-dot-registration { background: #daacab; }

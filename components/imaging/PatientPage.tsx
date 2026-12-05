@@ -378,7 +378,7 @@ export function PatientPage({
             )}
           </span>
           <button
-            className="im-icon-btn !h-9 !w-9"
+            className="im-icon-btn !h-8 !w-8"
             onClick={() => void exportZip()}
             aria-label="تصدير ملف المريض"
             title="تصدير ملف المريض (zip)"
@@ -386,7 +386,7 @@ export function PatientPage({
             <Archive className="h-4 w-4" />
           </button>
           <button
-            className="im-icon-btn !h-9 !w-9"
+            className="im-icon-btn !h-8 !w-8"
             onClick={() => setEditing(true)}
             aria-label="تعديل المريض"
             title="تعديل"
@@ -394,7 +394,7 @@ export function PatientPage({
             <Pencil className="h-4 w-4" />
           </button>
           <button
-            className="im-icon-btn !h-9 !w-9"
+            className="im-icon-btn !h-8 !w-8"
             onClick={() => void removePatient()}
             aria-label="حذف المريض"
             title="حذف"
@@ -413,14 +413,14 @@ export function PatientPage({
         {collapsed ? (
           <aside className="im-card flex h-fit flex-col items-center gap-1 py-2">
             <button
-              className="im-icon-btn !h-10 !w-10"
+              className="im-icon-btn !h-8 !w-8"
               onClick={() => (setSide("visits"), setCollapsed(false))}
               aria-label="الزيارات"
             >
               <CalendarDays className="h-5 w-5" />
             </button>
             <button
-              className="im-icon-btn !h-10 !w-10"
+              className="im-icon-btn !h-8 !w-8"
               onClick={() => (setSide("posts"), setCollapsed(false))}
               aria-label="المنشورات"
             >
@@ -431,28 +431,28 @@ export function PatientPage({
               style={{ background: "var(--im-line)" }}
             />
             <button
-              className="im-icon-btn !h-10 !w-10"
+              className="im-icon-btn !h-8 !w-8"
               onClick={() => setVisitForm("new")}
               aria-label="زيارة جديدة"
             >
               <Plus className="h-5 w-5" />
             </button>
             <button
-              className="im-icon-btn !h-10 !w-10"
+              className="im-icon-btn !h-8 !w-8"
               onClick={() => step(-1)}
               aria-label="الزيارة السابقة"
             >
               <ChevronUp className="h-5 w-5" />
             </button>
             <button
-              className="im-icon-btn !h-10 !w-10"
+              className="im-icon-btn !h-8 !w-8"
               onClick={() => step(1)}
               aria-label="الزيارة التالية"
             >
               <ChevronDown className="h-5 w-5" />
             </button>
             <button
-              className="im-icon-btn !h-10 !w-10"
+              className="im-icon-btn !h-8 !w-8"
               onClick={() => setCollapsed(false)}
               aria-label="توسيع"
             >
@@ -484,7 +484,7 @@ export function PatientPage({
                   style={{ borderColor: "var(--im-line)" }}
                 >
                   <button
-                    className="im-icon-btn !h-9 !w-9"
+                    className="im-icon-btn !h-8 !w-8"
                     onClick={() => setVisitForm("new")}
                     aria-label="زيارة جديدة"
                     title="زيارة جديدة"
@@ -492,7 +492,7 @@ export function PatientPage({
                     <Plus className="h-4 w-4" />
                   </button>
                   <button
-                    className="im-icon-btn !h-9 !w-9"
+                    className="im-icon-btn !h-8 !w-8"
                     onClick={() => step(-1)}
                     aria-label="الزيارة السابقة"
                     title="السابقة"
@@ -500,7 +500,7 @@ export function PatientPage({
                     <ChevronUp className="h-4 w-4" />
                   </button>
                   <button
-                    className="im-icon-btn !h-9 !w-9"
+                    className="im-icon-btn !h-8 !w-8"
                     onClick={() => step(1)}
                     aria-label="الزيارة التالية"
                     title="التالية"
@@ -508,7 +508,7 @@ export function PatientPage({
                     <ChevronDown className="h-4 w-4" />
                   </button>
                   <button
-                    className="im-icon-btn !h-9 !w-9"
+                    className="im-icon-btn !h-8 !w-8"
                     onClick={() => setCollapsed(true)}
                     aria-label="طي القائمة"
                     title="طي"
@@ -660,7 +660,7 @@ export function PatientPage({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
-                    className="im-icon-btn !h-10 !w-10 border"
+                    className="im-icon-btn !h-8 !w-8 border"
                     style={{ borderColor: "var(--im-line)" }}
                     onClick={toggleFull}
                     aria-label="ملء الشاشة"

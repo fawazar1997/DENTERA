@@ -295,7 +295,7 @@ function Shell({
               style={{ borderColor: "var(--im-line)" }}
             >
               <span
-                className="im-avatar !h-9 !w-9"
+                className="im-avatar !h-8 !w-8"
                 style={{
                   background: "var(--im-brand)",
                   color: "var(--im-on-brand)",
@@ -315,7 +315,7 @@ function Shell({
                 </span>
               )}
               <button
-                className="im-icon-btn !h-9 !w-9"
+                className="im-icon-btn !h-8 !w-8"
                 onClick={() => void signOut()}
                 aria-label="تسجيل الخروج"
                 title="تسجيل الخروج"
