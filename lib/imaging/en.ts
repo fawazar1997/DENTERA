@@ -334,4 +334,11 @@ export const EN: Record<string, string> = {
   "الصنف الأول — هيكلي": "Class I — skeletal",
   "الصنف الثاني — هيكلي": "Class II — skeletal",
   "الصنف الثالث — هيكلي": "Class III — skeletal",
+  "صور وأشعة كل زيارة، مرتبة في خاناتها": "Each visit's photos and x-rays, sorted into slots",
+  "مسح ثلاثي الأبعاد ونماذج دراسية تلقائية": "3D scans and automatic study models",
+  "تقارير PDF ومنشورات قبل وبعد": "PDF reports and before/after posts",
+  "ملف حالات التقويم في مكان واحد، محفوظ في Google Drive الخاص بالعيادة.": "Orthodontic case records in one place, kept in the clinic's Google Drive.",
+  "تسجيل الدخول": "Sign in",
+  "أدخل رمز الدخول الخاص بك للمتابعة.": "Enter your access code to continue.",
+  "اتصال آمن، والجلسة خاصة بهذا الجهاز.": "Secure connection; the session stays on this device.",
 };
