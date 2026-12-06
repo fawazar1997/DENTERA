@@ -143,10 +143,10 @@ export default async function ImagingAdminPage({ params, searchParams }: { param
           <IssueCode locale={locale} doctors={doctors} />
         </div>
         <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-sm">
+          <table className="w-full min-w-[52rem] text-sm">
             <thead>
               <tr className="bg-ink-950 text-xs text-white">
-                {[L("الاسم", "Name"), L("الدور", "Role"), L("مفعّل", "Active"), L("آخر دخول", "Last sign-in"), "", ""].map((h, i) => (
+                {[L("الاسم / بالإنجليزية", "Name / in English"), L("الدور", "Role"), L("مفعّل", "Active"), L("آخر دخول", "Last sign-in"), "", ""].map((h, i) => (
                   <th key={i} className="px-2 py-2 text-start first:rounded-s-lg last:rounded-e-lg">
                     {h}
                   </th>
@@ -164,10 +164,11 @@ export default async function ImagingAdminPage({ params, searchParams }: { param
               {s.users.map((u) => (
                 <tr key={u.id} className="align-top odd:bg-sand-50/60">
                   <td colSpan={3} className="px-2 py-2">
-                    <form id={`u-${u.id}`} action={updateImagingUserAction} className="grid grid-cols-[minmax(0,1fr)_8rem_4rem] items-center gap-2">
+                    <form id={`u-${u.id}`} action={updateImagingUserAction} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_4rem] items-center gap-2">
                       <input type="hidden" name="locale" value={locale} />
                       <input type="hidden" name="id" value={u.id} />
                       <input name="name" defaultValue={u.name} className="input py-1.5 text-sm" aria-label={L("الاسم", "Name")} />
+                      <input name="nameEn" defaultValue={u.nameEn ?? ""} dir="ltr" placeholder={L("الاسم بالإنجليزية", "Name in English")} className="input py-1.5 text-sm" aria-label={L("الاسم بالإنجليزية", "Name in English")} />
                       <select name="role" defaultValue={u.role} className="input py-1.5 text-sm" aria-label={L("الدور", "Role")}>
                         <option value="doctor">{L("طبيب", "Doctor")}</option>
                         <option value="assistant">{L("مساعد", "Assistant")}</option>
@@ -175,7 +176,7 @@ export default async function ImagingAdminPage({ params, searchParams }: { param
                       </select>
                       <input type="checkbox" name="active" defaultChecked={u.active} aria-label={L("مفعّل", "Active")} className="justify-self-center" />
                       {u.role === "assistant" && (
-                        <fieldset className="col-span-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-700">
+                        <fieldset className="col-span-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-700">
                           <legend className="sr-only">{L("أطباء المساعد", "The assistant's doctors")}</legend>
                           <span className="font-semibold text-ink-500">{L("يعمل مع:", "Works with:")}</span>
                           {doctors.length === 0 && <span className="text-ink-500">{L("أضف طبيباً أولاً.", "Add a doctor first.")}</span>}

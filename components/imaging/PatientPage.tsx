@@ -1,5 +1,6 @@
 "use client";
 
+import { patientDoctor } from "@/lib/imaging/client/doctors";
 import {
   useCallback,
   useEffect,
@@ -337,7 +338,7 @@ export function PatientPage({
               {patient.fileNo}
             </span>
             {patient.gender && ` • ${patient.gender === "m" ? tr("ذكر") : tr("أنثى")}`}{" "}
-            • {patient.doctor} • {BRANCH_NAMES[patient.branch]}
+            • {patientDoctor(patient)} • {BRANCH_NAMES[patient.branch]}
             {patient.caseType && ` • ${tr(patient.caseType)}`}
           </span>
         </span>

@@ -180,7 +180,7 @@ export class ImagingStore {
   private withDoctor(p: Patient): Patient {
     const list = this.doctors;
     if (!list) return p;
-    const pick = list.find((d) => d.id === p.doctorId) ?? list.find((d) => !p.doctorId && doctorKey(d.name) === doctorKey(p.doctor));
+    const pick = list.find((d) => d.id === p.doctorId) ?? list.find((d) => !p.doctorId && [d.name, d.nameEn].some((n) => n && doctorKey(n) === doctorKey(p.doctor)));
     if (pick) return { ...p, doctorId: pick.id, doctor: pick.name };
     if (this.scope.all) return { ...p, doctorId: undefined }; // a manager may keep a name with no account (imports)
     if (list.length === 1) return { ...p, doctorId: list[0].id, doctor: list[0].name };

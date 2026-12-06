@@ -1,5 +1,6 @@
 "use client";
 
+import { doctorLabel, patientDoctor } from "@/lib/imaging/client/doctors";
 import { useState } from "react";
 import { BRANCH_NAMES, doctorKey, STATUS_NAMES, today, type Branch, type Patient, type TreatmentStatus } from "@/lib/imaging/types";
 import type { DoctorRef } from "@/lib/imaging/client/repo";
@@ -104,12 +105,12 @@ export function PatientForm({
           >
             {!p.doctorId && (
               <option value={p.doctor ? "keep" : ""} disabled={!p.doctor}>
-                {p.doctor || tr("اختر الطبيب")}
+                {p.doctor ? patientDoctor(p) : tr("اختر الطبيب")}
               </option>
             )}
             {doctors.map((d) => (
               <option key={d.id} value={d.id}>
-                {d.name}
+                {doctorLabel(d)}
               </option>
             ))}
           </select>

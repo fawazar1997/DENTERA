@@ -5,9 +5,9 @@
 import { DEFAULT_CASE_TYPES, type CephRecord, type Jaw, type Patient, type Post, type SlotId, type StoredFile, type Visit } from "../types";
 import { localImagingDb } from "./db";
 
-export type DoctorRef = { id: string; name: string };
+export type DoctorRef = { id: string; name: string; nameEn?: string };
 /** The signed-in person; `doctors`: whom they may file a patient under (and whose patients they see). */
-export type Me = { name: string; role: "doctor" | "assistant" | "manager"; doctors: DoctorRef[]; folder: string; ready: boolean; keepOriginalScans: boolean };
+export type Me = { name: string; nameEn?: string; role: "doctor" | "assistant" | "manager"; doctors: DoctorRef[]; folder: string; ready: boolean; keepOriginalScans: boolean };
 export type NewFile = {
   patientId: string;
   visitId: string;
@@ -195,8 +195,8 @@ export class LocalRepo implements Repo {
       name: this.user,
       role: "manager",
       doctors: [
-        { id: "local-doctor-1", name: "د. تجربة" },
-        { id: "local-doctor-2", name: "د. اختبار" },
+        { id: "local-doctor-1", name: "د. تجربة", nameEn: "Dr. Tajriba" },
+        { id: "local-doctor-2", name: "د. اختبار", nameEn: "Dr. Ikhtibar" },
       ],
       folder: "محلي (تجريبي)",
       ready: true,

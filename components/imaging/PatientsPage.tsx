@@ -1,5 +1,6 @@
 "use client";
 
+import { doctorLabel, patientDoctor } from "@/lib/imaging/client/doctors";
 import { useMemo, useState } from "react";
 import type { UploadQueue } from "@/lib/imaging/client/uploads";
 import { createSampleData } from "./seed";
@@ -126,7 +127,7 @@ export function PatientsPage({
       .filter(
         (p) =>
           !q ||
-          [p.name, p.fileNo, p.doctor, p.caseType ?? "", tr(p.caseType ?? "")].some((x) =>
+          [p.name, p.fileNo, p.doctor, patientDoctor(p), p.caseType ?? "", tr(p.caseType ?? "")].some((x) =>
             x.toLowerCase().includes(q),
           ),
       );
@@ -277,7 +278,7 @@ export function PatientsPage({
                 <option value="">{tr("كل الأطباء")}</option>
                 {doctors.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.name}
+                    {doctorLabel(d)}
                   </option>
                 ))}
               </select>
@@ -370,7 +371,7 @@ export function PatientsPage({
                         {p.gender && (
                           <span>{p.gender === "m" ? tr("ذكر") : tr("أنثى")}</span>
                         )}
-                        <span>{p.doctor}</span>
+                        <span>{patientDoctor(p)}</span>
                       </span>
                     </span>
                     <span className="hidden w-40 flex-shrink-0 sm:block">

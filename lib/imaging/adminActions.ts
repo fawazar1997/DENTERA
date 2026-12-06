@@ -89,6 +89,8 @@ export async function issueImagingCodeAction(_prev: CodeResult, f: FormData): Pr
     if (!name) return { error: "name" };
     const role = roleOf(f);
     person = { id: newImagingId(), name, role, active: true, createdAt: new Date().toISOString() };
+    const nameEn = str(f, "nameEn").slice(0, 60);
+    if (nameEn) person.nameEn = nameEn;
     if (role === "assistant") person.doctorIds = doctorIdsOf(f, s);
     s.users.push(person);
   }
@@ -108,6 +110,9 @@ export async function updateImagingUserAction(f: FormData) {
     if (f.get("delete") === "1") s.users = s.users.filter((u) => u !== person);
     else {
       person.name = str(f, "name").slice(0, 60) || person.name;
+      const nameEn = str(f, "nameEn").slice(0, 60);
+      if (nameEn) person.nameEn = nameEn;
+      else delete person.nameEn;
       person.role = roleOf(f);
       person.active = f.get("active") === "on";
       if (person.role === "assistant") person.doctorIds = doctorIdsOf(f, s);

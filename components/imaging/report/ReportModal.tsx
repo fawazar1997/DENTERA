@@ -1,5 +1,6 @@
 "use client";
 
+import { patientDoctor } from "@/lib/imaging/client/doctors";
 import { useEffect, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { decode } from "@/lib/imaging/client/images";
@@ -105,14 +106,15 @@ async function buildPages(pc: PatientContext, visit: Visit, bitmaps: Bitmaps, lo
   const hasX = Boolean(bySlot("xr_opg") || bySlot("xr_ceph"));
   const total = hasX ? 2 : 1;
   const title = tr("دنتيرا – تقرير الحالة");
-  const p1 = page(1, total, p.doctor, logo, title);
+  const doctor = patientDoctor(p);
+  const p1 = page(1, total, doctor, logo, title);
   const c = p1.ctx;
   // Patient details: two columns, then the visit on a full-width row. Every value is kept inside its
   // box (the font shrinks, then the text is cut with «…»), in either language.
   const info: [string, string][] = [
     [tr("الاسم"), p.name],
     [tr("رقم الملف"), p.fileNo],
-    [tr("الطبيب"), p.doctor],
+    [tr("الطبيب"), doctor],
     [tr("الفرع"), BRANCH_NAMES[p.branch]],
     [tr("الحالة"), STATUS_NAMES[p.status]],
   ];
@@ -181,7 +183,7 @@ async function buildPages(pc: PatientContext, visit: Visit, bitmaps: Bitmaps, lo
   row(["occ_upper", "occ_lower"], y, 280);
   const pages = [p1.canvas];
   if (hasX) {
-    const p2 = page(2, total, p.doctor, logo, title);
+    const p2 = page(2, total, doctor, logo, title);
     const c2 = p2.ctx;
     c2.fillStyle = NAVY;
     c2.font = `800 28px ${FONT}`;

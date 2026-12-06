@@ -23,7 +23,7 @@ export function IssueCode({ locale, id, compact, doctors = [] }: { locale: strin
   const [role, setRole] = useState("doctor");
   return (
     <div className="space-y-3">
-      <form action={action} className={compact ? "" : "grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end"}>
+      <form action={action} className={compact ? "" : "grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem_auto] sm:items-end"}>
         <input type="hidden" name="locale" value={locale} />
         {id ? (
           <input type="hidden" name="id" value={id} />
@@ -34,6 +34,10 @@ export function IssueCode({ locale, id, compact, doctors = [] }: { locale: strin
               <input name="name" required maxLength={60} className="input mt-1" placeholder={L("د. …", "Dr. …")} />
             </label>
             <label className="text-xs font-semibold text-ink-600">
+              {L("الاسم بالإنجليزية (اختياري)", "Name in English (optional)")}
+              <input name="nameEn" maxLength={60} dir="ltr" className="input mt-1" placeholder="Dr. …" />
+            </label>
+            <label className="text-xs font-semibold text-ink-600">
               {L("الدور", "Role")}
               <select name="role" className="input mt-1" value={role} onChange={(e) => setRole(e.target.value)}>
                 <option value="doctor">{L("طبيب", "Doctor")}</option>
@@ -42,7 +46,7 @@ export function IssueCode({ locale, id, compact, doctors = [] }: { locale: strin
               </select>
             </label>
             {role === "assistant" && (
-              <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-700 sm:order-last sm:col-span-3">
+              <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-700 sm:order-last sm:col-span-4">
                 <legend className="mb-1 text-xs font-semibold text-ink-600">{L("الأطباء الذين يعمل معهم", "Doctors they work with")}</legend>
                 {doctors.length === 0 && <span className="text-xs text-ink-500">{L("أضف طبيباً أولاً.", "Add a doctor first.")}</span>}
                 {doctors.map((d) => (
@@ -56,7 +60,7 @@ export function IssueCode({ locale, id, compact, doctors = [] }: { locale: strin
           </>
         )}
         {compact ? (
-          <button className="btn-outline py-1.5 text-xs">
+          <button className="btn-outline whitespace-nowrap py-1.5 text-xs">
             <KeyRound className="h-3.5 w-3.5" />
             {L("رمز جديد", "New code")}
           </button>

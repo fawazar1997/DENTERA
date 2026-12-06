@@ -1,5 +1,6 @@
 "use client";
 
+import { setKnownDoctors } from "@/lib/imaging/client/doctors";
 import {
   useCallback,
   useEffect,
@@ -161,6 +162,7 @@ function Shell({
     repo
       .me()
       .then((m) => {
+        setKnownDoctors(m.doctors ?? []);
         setMe(m);
         if (!m.ready) return setFatal("no-folder");
         void loadPatients();
@@ -313,14 +315,14 @@ function Shell({
                   background: "var(--im-brand)",
                   color: "var(--im-on-brand)",
                 }}
-                title={me.name}
+                title={isEn() && me.nameEn ? me.nameEn : me.name}
               >
-                {initials(me.name)}
+                {initials(isEn() && me.nameEn ? me.nameEn : me.name)}
               </span>
               {wide && (
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold">
-                    {me.name}
+                    {isEn() && me.nameEn ? me.nameEn : me.name}
                   </span>
                   <span className="im-muted block truncate text-[11px]">
                     {me.role === "manager" ? tr("مدير") : me.role === "doctor" ? tr("طبيب") : tr("مساعد")}

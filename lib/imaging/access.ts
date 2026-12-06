@@ -15,6 +15,8 @@ export type ImagingUser = {
   id: string;
   name: string;
   role: ImagingRole;
+  /** The name in English (English pages and reports); the Arabic name otherwise. */
+  nameEn?: string;
   active: boolean;
   /** An assistant's doctors (user ids). */
   doctorIds?: string[];
@@ -150,7 +152,7 @@ export const loginSucceeded = (ip: string) => attempts.delete(ip);
 
 // --- Who sees which patients ---
 
-export type DoctorRef = { id: string; name: string };
+export type DoctorRef = { id: string; name: string; nameEn?: string };
 /** The patients a person may see: all of them, or those of these doctors (by id; by name for patients saved before ids). */
 export type PatientScope = { all: true } | { all: false; ids: Set<string>; names: Set<string> };
 
@@ -158,13 +160,13 @@ export type PatientScope = { all: true } | { all: false; ids: Set<string>; names
 export function doctorsFor(settings: ImagingSettings, user: ImagingUser): DoctorRef[] {
   const active = settings.users.filter((u) => u.role === "doctor" && u.active);
   const list = user.role === "manager" ? active : user.role === "doctor" ? [user] : active.filter((d) => user.doctorIds?.includes(d.id));
-  return list.map((d) => ({ id: d.id, name: d.name })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  return list.map((d) => ({ id: d.id, name: d.name, nameEn: d.nameEn || undefined })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
 }
 
 export function scopeFor(settings: ImagingSettings, user: ImagingUser): PatientScope {
   if (user.role === "manager") return { all: true };
   const docs = doctorsFor(settings, user);
-  return { all: false, ids: new Set(docs.map((d) => d.id)), names: new Set(docs.map((d) => doctorKey(d.name))) };
+  return { all: false, ids: new Set(docs.map((d) => d.id)), names: new Set(docs.flatMap((d) => [d.name, d.nameEn ?? ""].filter(Boolean).map(doctorKey))) };
 }
 
 export function inScope(scope: PatientScope, p: { doctorId?: string; doctor: string }): boolean {
