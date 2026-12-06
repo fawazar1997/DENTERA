@@ -1,0 +1,12 @@
+Empty-slot drawings of Dentera Imaging
+
+From Servier Medical Art (https://smart.servier.com), licensed under CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/). Changes: recoloured to grey line art, parts removed
+(sinuses, glands, veins), cropped; the smile, the top and back of the profile head were drawn in.
+  ex_front.svg, ex_smile.svg      from "paranasal-sinus-head"
+  ex_profile.svg                  from "salivary-glands"
+  smile_zoom.svg                  the nose from "paranasal-sinus-head"; the smile drawn in
+  occ_upper.svg, occ_lower.svg    from "teeth-adult"
+  xr_ceph.svg                     from "head-neck-veins"
+
+Drawn for Dentera: in_right.svg, in_front.svg, in_left.svg, xr_opg.svg.

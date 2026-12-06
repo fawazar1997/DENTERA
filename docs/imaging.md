@@ -56,7 +56,7 @@ Dentera Imaging is an orthodontic case record inside the Dentera site. It holds 
 - `npm test` runs Vitest: the Drive store on an in-memory Drive, Draco round trip, study models, and the ceph geometry.
 - `npm run test:e2e` runs the Playwright smoke tests (Arabic and English) against the local sample record.
 - English texts live in `lib/imaging/en.ts`, keyed by the Arabic text passed to `tr()` (`lib/imaging/lang.ts`).
-- The empty-slot pictures are `public/imaging/slots/*.svg`, from the open UIX icon set (MIT, licence file next to them), built by `scripts/imaging-slot-icons.py`.
+- The empty-slot drawings are `public/imaging/slots/*.svg`: most from Servier Medical Art (CC BY 3.0, credits in `public/imaging/slots/CREDITS.txt`), recoloured with `scripts/imaging-slots/extract.cjs`; the intraoral views and the OPG are drawn for Dentera.
 - Locally, `/imaging/<key>?local=1` uses `LocalRepo` (IndexedDB) and offers «بيانات تجريبية». This mode is never available on the live site.
 
 **Postponed:**
