@@ -224,9 +224,13 @@ function SlotCell({
               <MoreVertical className="h-4 w-4" />
             </button>
             {menu && (
+              // Phones: a sheet at the bottom of the screen (a menu beside a small slot would run off it).
+              <div className="fixed inset-0 z-40 bg-black/30 sm:hidden" onClick={() => setMenu(false)} aria-hidden="true" />
+            )}
+            {menu && (
               <div
                 role="menu"
-                className="im-card absolute end-1 top-11 z-30 max-h-[60vh] w-52 overflow-y-auto p-1 text-sm shadow-xl"
+                className="im-card fixed inset-x-2 bottom-2 z-50 max-h-[70vh] overflow-y-auto p-1.5 text-[15px] shadow-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:end-1 sm:top-11 sm:z-30 sm:max-h-[60vh] sm:w-52 sm:p-1 sm:text-sm"
               >
                 {moveMenu ? (
                   <>

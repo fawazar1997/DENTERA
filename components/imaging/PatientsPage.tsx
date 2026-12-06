@@ -162,6 +162,7 @@ export function PatientsPage({
             <button
               className="im-btn"
               style={{ borderRadius: 999 }}
+              aria-label={tr("بيانات تجريبية")}
               onClick={() =>
                 void createSampleData(repo, queue, (st: string) => toast(tr("بيانات تجريبية: {0}…", st)))
                   .then(onImported)
@@ -169,16 +170,17 @@ export function PatientsPage({
               }
             >
               <FlaskConical className="h-4 w-4" />
-              {tr("بيانات تجريبية")}
+              <span className="hidden sm:inline">{tr("بيانات تجريبية")}</span>
             </button>
           )}
           <button
             className="im-btn"
             style={{ borderRadius: 999 }}
             onClick={() => setImporting(true)}
+            aria-label={tr("استيراد")}
           >
             <FileUp className="h-4 w-4" />
-            {tr("استيراد")}
+            <span className="hidden sm:inline">{tr("استيراد")}</span>
           </button>
           <button className="im-btn im-btn-primary" onClick={onNew}>
             <Plus className="h-4 w-4" />
@@ -214,8 +216,8 @@ export function PatientsPage({
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="min-w-0 space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <label className="relative min-w-[12rem] flex-1">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <label className="relative col-span-2 min-w-[12rem] flex-1">
               <span className="sr-only">{tr("بحث")}</span>
               <Search className="im-muted pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2" />
               <input
@@ -228,7 +230,7 @@ export function PatientsPage({
             {tab === "treatment" && (
               <span className="relative">
                 <button
-                  className="im-btn"
+                  className="im-btn w-full sm:w-auto"
                   style={{ borderRadius: 999 }}
                   onClick={() => setMenu(menu === "status" ? null : "status")}
                   aria-haspopup="menu"
@@ -256,7 +258,7 @@ export function PatientsPage({
               </span>
             )}
             <select
-              className="im-input !w-auto !rounded-full text-sm"
+              className="im-input !rounded-full text-sm sm:!w-auto"
               value={branch}
               onChange={(e) => setBranch(e.target.value as Branch | "")}
               aria-label={tr("الفرع")}
@@ -270,7 +272,7 @@ export function PatientsPage({
             </select>
             {doctors.length > 1 && (
               <select
-                className="im-input !w-auto max-w-[12rem] !rounded-full text-sm"
+                className="im-input !rounded-full text-sm sm:!w-auto sm:max-w-[12rem]"
                 value={doctor}
                 onChange={(e) => setDoctor(e.target.value)}
                 aria-label={tr("الطبيب")}
@@ -283,9 +285,24 @@ export function PatientsPage({
                 ))}
               </select>
             )}
+            {/* Phones: the case types as one more filter (the side panel is for wide screens). */}
+            <select
+              className="im-input !rounded-full text-sm lg:hidden"
+              value={caseType}
+              onChange={(e) => (e.target.value === "__add" ? setAddingType(true) : setCaseType(e.target.value))}
+              aria-label={tr("تصفية حسب نوع الحالة")}
+            >
+              <option value="">{tab === "treatment" ? tr("كل المرضى") : tr("كل الاستشارات")}</option>
+              {caseTypes.map((t) => (
+                <option key={t} value={t}>
+                  {tr(t)} ({base.filter((p) => p.caseType === t).length})
+                </option>
+              ))}
+              <option value="__add">+ {tr("إضافة نوع حالة")}</option>
+            </select>
             <span className="relative">
               <button
-                className="im-btn"
+                className="im-btn w-full sm:w-auto"
                 style={{ borderRadius: 999 }}
                 onClick={() => setMenu(menu === "sort" ? null : "sort")}
                 aria-haspopup="menu"
@@ -443,7 +460,7 @@ export function PatientsPage({
           )}
         </div>
 
-        <aside className="im-card h-fit p-3">
+        <aside className="im-card hidden h-fit p-3 lg:block">
           <p className="mb-2 text-center text-sm font-bold">
             {tr("تصفية حسب نوع الحالة")}
           </p>

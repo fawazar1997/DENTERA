@@ -44,7 +44,7 @@ export function Lightbox({ repo, files, start, onClose }: { repo: Repo; files: S
   }, [go, onClose]);
   if (!f) return null;
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/90 text-white" role="dialog" aria-modal="true" aria-label={tr("عرض الصورة")}>
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white" role="dialog" aria-modal="true" aria-label={tr("عرض الصورة")}>
       <div className="flex items-center gap-2 p-2">
         <p className="min-w-0 flex-1 truncate px-2 text-sm">
           {f.slot ? SLOT_NAMES[f.slot] : tr("غير مصنف")} · <span dir="ltr">{f.fileName}</span> · {i + 1}/{files.length}

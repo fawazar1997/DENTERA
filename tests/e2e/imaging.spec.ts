@@ -81,3 +81,25 @@ test("imaging in English", async ({ page }) => {
   await page.getByRole("tab", { name: /X-rays/ }).click();
   await expect(page.getByText("Ceph", { exact: true })).toBeVisible();
 });
+
+// Phones: the top bar in place of the side rail, the visit bar, and menus that stay on screen.
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("patient → visit → slots fit the screen", async ({ page }) => {
+    await page.goto(`/imaging/${process.env.IMAGING_E2E_KEY}?local=1`);
+    await expect(page.getByRole("heading", { name: "المرضى" })).toBeVisible();
+    await page.getByRole("button", { name: "مريض جديد" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.locator('label:has-text("رقم الملف") input').fill(String(Date.now()).slice(-7));
+    await dialog.locator('label:has-text("الاسم") input').fill("مريض جوال");
+    await dialog.locator('label:has-text("الطبيب") select').selectOption({ index: 1 });
+    await dialog.getByRole("button", { name: "حفظ" }).click();
+    await page.getByRole("button", { name: "زيارة جديدة" }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "حفظ" }).click();
+    // The visit bar and the tabs are on screen; nothing scrolls sideways.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "الزيارة", exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: /الخانات/ }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  });
+});

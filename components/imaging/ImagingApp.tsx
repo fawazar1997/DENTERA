@@ -232,11 +232,45 @@ function Shell({
     ? { repo, queue, me, linkKey, pending: q.items }
     : null;
 
+  const langHref = (() => {
+    if (typeof window === "undefined") return "#";
+    const path = window.location.pathname;
+    const next = isEn() ? path.replace(/^\/en(?=\/)/, "") : `/en${path}`;
+    return `${next}${window.location.search}`;
+  })();
+  const myName = me ? (isEn() && me.nameEn ? me.nameEn : me.name) : "";
+
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen flex-col md:flex-row">
+      {/* Phones: a slim top bar in place of the side rail. */}
+      <header
+        className="sticky top-0 z-30 flex h-12 items-center gap-1.5 border-b px-3 md:hidden"
+        style={{ background: "var(--im-surface)", borderColor: "var(--im-line)" }}
+      >
+        <button className="flex min-w-0 items-center gap-2" onClick={() => navigate({ p: undefined })} aria-label={tr("المرضى")}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/dentera-mark.svg" alt="" className="h-6 w-auto" />
+          <span className="truncate text-sm font-extrabold">{tr("ملف التصوير")}</span>
+        </button>
+        <span className="flex-1" />
+        <SyncChip online={online} q={q} local={repo.kind === "local"} wide={false} onRetry={() => void queue.retryFailed()} />
+        <a className="im-icon-btn !h-8 !w-8" href={langHref} lang={isEn() ? "ar" : "en"} aria-label={isEn() ? "العربية" : "English"} title={isEn() ? "العربية" : "English"}>
+          <Languages className="h-4 w-4" />
+        </a>
+        {me && (
+          <>
+            <span className="im-avatar !h-8 !w-8 text-[11px]" style={{ background: "var(--im-brand)", color: "var(--im-on-brand)" }} title={myName}>
+              {initials(myName)}
+            </span>
+            <button className="im-icon-btn !h-8 !w-8" onClick={() => void signOut()} aria-label={tr("تسجيل الخروج")} title={tr("تسجيل الخروج")}>
+              <LogOut className="h-4 w-4" />
+            </button>
+          </>
+        )}
+      </header>
       {/* Side rail (the start side): the mark, the menu, upload status and the signed-in person. */}
       <aside
-        className={`sticky top-0 flex h-screen flex-shrink-0 flex-col border-e py-3 transition-[width] ${wide ? "w-52" : "w-[60px]"}`}
+        className={`sticky top-0 hidden h-screen flex-shrink-0 flex-col border-e py-3 transition-[width] md:flex ${wide ? "w-52" : "w-[60px]"}`}
         style={{
           background: "var(--im-surface)",
           borderColor: "var(--im-line)",
@@ -285,12 +319,7 @@ function Shell({
         <div className="mt-auto flex flex-col gap-2 px-2">
           <a
             className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold hover:bg-[var(--im-surface-2)] ${wide ? "" : "justify-center"}`}
-            href={(() => {
-              if (typeof window === "undefined") return "#";
-              const path = window.location.pathname;
-              const next = isEn() ? path.replace(/^\/en(?=\/)/, "") : `/en${path}`;
-              return `${next}${window.location.search}`;
-            })()}
+            href={langHref}
             title={isEn() ? "العربية" : "English"}
             lang={isEn() ? "ar" : "en"}
           >

@@ -56,13 +56,13 @@ export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: A
           </span>
         )}
       </span>
-      <button className="im-btn" style={{ borderRadius: 999 }} onClick={() => setComposer({})}>
+      <button className="im-btn" style={{ borderRadius: 999 }} onClick={() => setComposer({})} aria-label={tr("إنشاء منشور")} title={tr("إنشاء منشور")}>
         <Sparkles className="h-4 w-4" />
-        {tr("إنشاء منشور")}
+        <span className="hidden sm:inline">{tr("إنشاء منشور")}</span>
       </button>
-      <button className="im-btn" style={{ borderRadius: 999 }} onClick={() => setReport(true)}>
+      <button className="im-btn" style={{ borderRadius: 999 }} onClick={() => setReport(true)} aria-label={tr("تقرير PDF")} title={tr("تقرير PDF")}>
         <FileText className="h-4 w-4" />
-        {tr("تقرير PDF")}
+        <span className="hidden sm:inline">{tr("تقرير PDF")}</span>
       </button>
       {extra}
       {report && <ReportModal ctx={ctx} app={app} onClose={() => setReport(false)} />}

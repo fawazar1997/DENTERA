@@ -134,6 +134,8 @@ export function PatientPage({
   const [statusMenu, setStatusMenu] = useState(false);
   const [side, setSide] = useState<"visits" | "posts">("visits");
   const [collapsed, setCollapsed] = useState(false);
+  // Phones: the visits are a bar (a list to pick from); the posts open below it on demand.
+  const [mobilePosts, setMobilePosts] = useState(false);
   const [full, setFull] = useState(false);
 
   const reloadFiles = useCallback(
@@ -410,11 +412,50 @@ export function PatientPage({
       </header>
 
       <div
-        className={`grid gap-3 ${collapsed ? "grid-cols-[3.5rem_minmax(0,1fr)]" : "lg:grid-cols-[16.5rem_minmax(0,1fr)]"}`}
+        className={`grid gap-3 ${collapsed ? "lg:grid-cols-[3.5rem_minmax(0,1fr)]" : "lg:grid-cols-[16.5rem_minmax(0,1fr)]"}`}
       >
+        {/* Phones: the visit bar. */}
+        <div className="im-card flex items-center gap-1.5 p-2 lg:hidden">
+          <select
+            className="im-input !h-9 min-w-0 flex-1 !px-2.5 text-[13px] font-bold"
+            value={visit?.id ?? ""}
+            onChange={(e) => (setMobilePosts(false), onNavigate({ v: e.target.value }))}
+            aria-label={tr("الزيارة")}
+          >
+            {visits.length === 0 && <option value="">{tr("لا توجد زيارات بعد.")}</option>}
+            {visits.map((v) => (
+              <option key={v.id} value={v.id}>
+                {visitLabel(v.label)} · {showDate(v.date).slice(2)}
+              </option>
+            ))}
+          </select>
+          <button className="im-icon-btn !h-9 !w-9 border" style={{ borderColor: "var(--im-line)" }} onClick={() => setVisitForm("new")} aria-label={tr("زيارة جديدة")} title={tr("زيارة جديدة")}>
+            <Plus className="h-4 w-4" />
+          </button>
+          {visit && (
+            <>
+              <button className="im-icon-btn !h-9 !w-8" onClick={() => setVisitForm(visit)} aria-label={tr("تعديل {0}", visitLabel(visit.label))}>
+                <Pencil className="h-4 w-4" />
+              </button>
+              <button className="im-icon-btn !h-9 !w-8" onClick={() => void removeVisit(visit)} aria-label={tr("حذف {0}", visitLabel(visit.label))}>
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </>
+          )}
+          <button
+            className={`im-icon-btn !h-9 !w-9 border ${mobilePosts ? "!bg-[var(--im-brand-soft)]" : ""}`}
+            style={{ borderColor: "var(--im-line)" }}
+            onClick={() => (setSide("posts"), setMobilePosts(!mobilePosts))}
+            aria-pressed={mobilePosts}
+            aria-label={tr("المنشورات")}
+            title={tr("المنشورات")}
+          >
+            <Images className="h-4 w-4" />
+          </button>
+        </div>
         {/* Visits / posts */}
         {collapsed ? (
-          <aside className="im-card flex h-fit flex-col items-center gap-1 py-2">
+          <aside className="im-card hidden h-fit flex-col items-center gap-1 py-2 lg:flex">
             <button
               className="im-icon-btn !h-8 !w-8"
               onClick={() => (setSide("visits"), setCollapsed(false))}
@@ -463,7 +504,7 @@ export function PatientPage({
             </button>
           </aside>
         ) : (
-          <aside className="im-card h-fit p-2.5">
+          <aside className={`im-card h-fit p-2.5 lg:block ${mobilePosts ? "" : "hidden"}`}>
             <div className="im-seg" role="tablist">
               <button
                 role="tab"
@@ -630,7 +671,7 @@ export function PatientPage({
                 style={{ borderColor: "var(--im-line)" }}
               >
                 <div
-                  className="im-seg im-scroll max-w-full overflow-x-auto"
+                  className="im-seg im-scroll w-full max-w-full overflow-x-auto sm:w-auto [&>button]:flex-1 [&>button]:whitespace-nowrap sm:[&>button]:flex-none"
                   role="tablist"
                 >
                   {VISIT_TABS.map((t) => {
@@ -655,15 +696,22 @@ export function PatientPage({
                         aria-selected={t.id === tab}
                         onClick={() => onNavigate({ t: t.id })}
                       >
-                        {t.name}
+                        {t.id === "scans" ? (
+                          <>
+                            <span className="me-1 sm:hidden">3D</span>
+                            <span className="hidden sm:inline">{t.name}</span>
+                          </>
+                        ) : (
+                          t.name
+                        )}
                         {n !== null && <span className="im-count">{n}</span>}
                       </button>
                     );
                   })}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
                   <button
-                    className="im-icon-btn !h-8 !w-8 border"
+                    className="im-icon-btn !hidden !h-8 !w-8 border sm:!inline-flex"
                     style={{ borderColor: "var(--im-line)" }}
                     onClick={toggleFull}
                     aria-label={tr("ملء الشاشة")}
