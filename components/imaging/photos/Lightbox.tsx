@@ -6,6 +6,7 @@ import { transformOf } from "@/lib/imaging/client/images";
 import type { Repo } from "@/lib/imaging/client/repo";
 import { SLOT_NAMES, type StoredFile } from "@/lib/imaging/types";
 import { fullBlob, useObjectUrl } from "./thumbs";
+import { isEn, tr } from "@/lib/imaging/lang";
 
 /** Full-size view: zoom (wheel / buttons), pan (drag), arrows between the visit's images, Esc closes. */
 export function Lightbox({ repo, files, start, onClose }: { repo: Repo; files: StoredFile[]; start: number; onClose: () => void }) {
@@ -32,9 +33,9 @@ export function Lightbox({ repo, files, start, onClose }: { repo: Repo; files: S
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      // RTL: the left arrow is "next".
-      if (e.key === "ArrowLeft") go(1);
-      if (e.key === "ArrowRight") go(-1);
+      // Arabic (RTL): the left arrow is "next"; English: the right one.
+      if (e.key === "ArrowLeft") go(isEn() ? -1 : 1);
+      if (e.key === "ArrowRight") go(isEn() ? 1 : -1);
       if (e.key === "+" || e.key === "=") setZoom((z) => Math.min(8, z * 1.25));
       if (e.key === "-") setZoom((z) => Math.max(1, z / 1.25));
     };
@@ -43,26 +44,26 @@ export function Lightbox({ repo, files, start, onClose }: { repo: Repo; files: S
   }, [go, onClose]);
   if (!f) return null;
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/90 text-white" role="dialog" aria-modal="true" aria-label="عرض الصورة">
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/90 text-white" role="dialog" aria-modal="true" aria-label={tr("عرض الصورة")}>
       <div className="flex items-center gap-2 p-2">
         <p className="min-w-0 flex-1 truncate px-2 text-sm">
-          {f.slot ? SLOT_NAMES[f.slot] : "غير مصنف"} · <span dir="ltr">{f.fileName}</span> · {i + 1}/{files.length}
+          {f.slot ? SLOT_NAMES[f.slot] : tr("غير مصنف")} · <span dir="ltr">{f.fileName}</span> · {i + 1}/{files.length}
         </p>
-        <button className="im-icon-btn !text-white hover:!bg-white/10" onClick={() => setZoom((z) => Math.max(1, z / 1.25))} aria-label="تصغير">
+        <button className="im-icon-btn !text-white hover:!bg-white/10" onClick={() => setZoom((z) => Math.max(1, z / 1.25))} aria-label={tr("تصغير")}>
           <Minus className="h-5 w-5" />
         </button>
-        <button className="im-icon-btn !text-white hover:!bg-white/10" onClick={() => setZoom((z) => Math.min(8, z * 1.25))} aria-label="تكبير">
+        <button className="im-icon-btn !text-white hover:!bg-white/10" onClick={() => setZoom((z) => Math.min(8, z * 1.25))} aria-label={tr("تكبير")}>
           <Plus className="h-5 w-5" />
         </button>
-        <button className="im-icon-btn !text-white hover:!bg-white/10" onClick={() => (setZoom(1), setPan({ x: 0, y: 0 }))} aria-label="إعادة الضبط">
+        <button className="im-icon-btn !text-white hover:!bg-white/10" onClick={() => (setZoom(1), setPan({ x: 0, y: 0 }))} aria-label={tr("إعادة الضبط")}>
           <RotateCcw className="h-5 w-5" />
         </button>
         {url && (
-          <a className="im-icon-btn !text-white hover:!bg-white/10" href={url} download={f.fileName} aria-label="تنزيل">
+          <a className="im-icon-btn !text-white hover:!bg-white/10" href={url} download={f.fileName} aria-label={tr("تنزيل")}>
             <Download className="h-5 w-5" />
           </a>
         )}
-        <button className="im-icon-btn !text-white hover:!bg-white/10" onClick={onClose} aria-label="إغلاق">
+        <button className="im-icon-btn !text-white hover:!bg-white/10" onClick={onClose} aria-label={tr("إغلاق")}>
           <X className="h-6 w-6" />
         </button>
       </div>
@@ -87,15 +88,15 @@ export function Lightbox({ repo, files, start, onClose }: { repo: Repo; files: S
             style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) ${transformOf(f)}` }}
           />
         ) : (
-          <p className="text-sm opacity-80">جارٍ التحميل… {Math.round(progress * 100)}%</p>
+          <p className="text-sm opacity-80">{tr("جارٍ التحميل…")} {Math.round(progress * 100)}%</p>
         )}
         {files.length > 1 && (
           <>
-            <button className="absolute start-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 hover:bg-white/20" onClick={() => go(-1)} aria-label="السابقة">
-              <ChevronRight className="h-6 w-6" />
+            <button className="absolute start-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 hover:bg-white/20" onClick={() => go(-1)} aria-label={tr("السابقة")}>
+              <ChevronRight className="h-6 w-6 ltr:-scale-x-100" />
             </button>
-            <button className="absolute end-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 hover:bg-white/20" onClick={() => go(1)} aria-label="التالية">
-              <ChevronLeft className="h-6 w-6" />
+            <button className="absolute end-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 hover:bg-white/20" onClick={() => go(1)} aria-label={tr("التالية")}>
+              <ChevronLeft className="h-6 w-6 ltr:-scale-x-100" />
             </button>
           </>
         )}

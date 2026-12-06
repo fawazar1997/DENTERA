@@ -59,3 +59,25 @@ test("imaging main flow", async ({ page }) => {
   const zipFile = await (await zip).path();
   expect(fs.readFileSync(zipFile!).subarray(0, 2).toString()).toBe("PK");
 });
+
+// English: the same link under /en, left-to-right, with English labels.
+test("imaging in English", async ({ page }) => {
+  await page.goto(`/en/imaging/${process.env.IMAGING_E2E_KEY}?local=1`);
+  await expect(page.getByRole("heading", { name: "Patients" })).toBeVisible();
+  await expect(page.locator(".im-root")).toHaveAttribute("dir", "ltr");
+
+  await page.getByRole("button", { name: "New patient" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator('label:has-text("File number") input').fill(String(Date.now()).slice(-7));
+  await dialog.locator('label:has-text("Name") input').fill("Test patient");
+  await dialog.locator('label:has-text("Doctor") input').fill("Dr. Test");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await page.locator("main").getByRole("button", { name: "New visit" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Pre-treatment").first()).toBeVisible();
+  await page.getByRole("tab", { name: /Slots/ }).click();
+  await expect(page.getByText("Frontal smiling")).toBeVisible();
+  await page.getByRole("tab", { name: /X-rays/ }).click();
+  await expect(page.getByText("Ceph", { exact: true })).toBeVisible();
+});

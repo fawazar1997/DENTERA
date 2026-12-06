@@ -12,15 +12,16 @@ import { errorText, useConfirm, useToast } from "../ui";
 import { pickFiles } from "../photos/upload";
 import { onScanJobs, stepName, uploadScans, type ScanJob } from "./scanUpload";
 import { decodeScan, Viewer3D, type ViewerHandle, type ViewPreset } from "./Viewer3D";
+import { tr } from "@/lib/imaging/lang";
 
-export const JAW_NAMES: Record<Jaw, string> = { upper: "علوي", lower: "سفلي", bite: "إطباق", other: "أخرى" };
-const mb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} ميجابايت` : `${Math.max(1, Math.round(n / 1024))} كيلوبايت`);
+export const JAW_NAMES: Record<Jaw, string> = { upper: tr("علوي"), lower: tr("سفلي"), bite: tr("إطباق"), other: tr("أخرى") };
+const mb = (n: number) => (n >= 1024 * 1024 ? tr("{0} ميجابايت", (n / 1024 / 1024).toFixed(1)) : tr("{0} كيلوبايت", Math.max(1, Math.round(n / 1024))));
 const PRESETS: { id: ViewPreset; name: string }[] = [
-  { id: "front", name: "أمامي" },
-  { id: "top", name: "علوي" },
-  { id: "bottom", name: "سفلي" },
-  { id: "right", name: "يمين" },
-  { id: "left", name: "يسار" },
+  { id: "front", name: tr("أمامي") },
+  { id: "top", name: tr("علوي") },
+  { id: "bottom", name: tr("سفلي") },
+  { id: "right", name: tr("يمين") },
+  { id: "left", name: tr("يسار") },
 ];
 
 /** Study models option (built in the next step): kept per browser. */
@@ -100,7 +101,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
     if (!upperScan || !lowerScan || !ctx.visit) return;
     const visitId = ctx.visit.id;
     tried.current.add(visitId);
-    setModels({ visitId, step: "تحميل المسح" });
+    setModels({ visitId, step: tr("تحميل المسح") });
     try {
       const toMesh = async (f: StoredFile) => {
         const g = await decodeScan(f.id, bytes[f.id] ?? (await (await app.repo.fileBlob(f)).arrayBuffer()));
@@ -109,10 +110,10 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
         return { positions: pos, indices: idx };
       };
       const [u, l] = await Promise.all([toMesh(upperScan), toMesh(lowerScan)]);
-      setModels({ visitId, step: "بناء القواعد" });
+      setModels({ visitId, step: tr("بناء القواعد") });
       const r = await studyModels(u, l);
-      if (!r.bite) return setModels({ visitId, warn: "المسحان غير مسجلين في وضع الإطباق — صدّرهما من الماسح مع تسجيل العضّة" });
-      setModels({ visitId, step: "الضغط والحفظ" });
+      if (!r.bite) return setModels({ visitId, warn: tr("المسحان غير مسجلين في وضع الإطباق — صدّرهما من الماسح مع تسجيل العضّة") });
+      setModels({ visitId, step: tr("الضغط والحفظ") });
       const [du, dl] = await Promise.all([encodeMesh(r.upper), encodeMesh(r.lower)]);
       const item = (jaw: "upper" | "lower", drc: Uint8Array, rep: typeof r.report.upper) => ({
         meta: { patientId: ctx.patient.id, visitId, kind: "studyModel" as const, jaw, name: `${jaw}-model.drc`, mime: "application/octet-stream", size: drc.byteLength, triangles: rep.triangles, watertight: rep.watertight },
@@ -120,9 +121,9 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
       });
       await app.queue.add([item("upper", du, r.report.upper), item("lower", dl, r.report.lower)]);
       setModels(null);
-      toast("أُنشئت النماذج الدراسية وجارٍ حفظها.");
+      toast(tr("أُنشئت النماذج الدراسية وجارٍ حفظها."));
     } catch {
-      setModels({ visitId, error: "تعذّر إنشاء النماذج الدراسية." });
+      setModels({ visitId, error: tr("تعذّر إنشاء النماذج الدراسية.") });
     }
   };
   useEffect(() => {
@@ -131,7 +132,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
   }, [autoModels, canModel, bytes, upperScan?.id, lowerScan?.id]);
   const drop = async (files: File[]) => {
     const ok = files.filter((f) => /\.(stl|ply|obj)$/i.test(f.name));
-    if (ok.length < files.length) toast("تُقبل ملفات STL و PLY و OBJ فقط.", "error");
+    if (ok.length < files.length) toast(tr("تُقبل ملفات STL و PLY و OBJ فقط."), "error");
     if (ok.length) await uploadScans(ok, ctx, app);
   };
   const run = async (fn: () => Promise<unknown>) => {
@@ -159,7 +160,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
     if (!url) return;
     const a = document.createElement("a");
     a.href = url;
-    a.download = `مسح-${ctx.patient.fileNo}-${ctx.visit?.date}.png`;
+    a.download = tr("مسح-{0}-{1}.png", ctx.patient.fileNo, ctx.visit?.date);
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -187,17 +188,17 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
       {empty ? (
         <div className="im-dashed flex flex-col items-center gap-3 px-6 py-12 text-center">
           <Box className="im-muted h-10 w-10" />
-          <p className="font-bold">لا يوجد مسح ثلاثي الأبعاد بعد</p>
-          <p className="im-ink2 max-w-md text-sm leading-7">اسحب ملفات STL أو PLY أو OBJ هنا أو اخترها من جهازك. يُضغط كل مسح داخل المتصفح قبل حفظه.</p>
+          <p className="font-bold">{tr("لا يوجد مسح ثلاثي الأبعاد بعد")}</p>
+          <p className="im-ink2 max-w-md text-sm leading-7">{tr("اسحب ملفات STL أو PLY أو OBJ هنا أو اخترها من جهازك. يُضغط كل مسح داخل المتصفح قبل حفظه.")}</p>
           <button className="im-btn im-btn-primary" onClick={() => void pickFiles(".stl,.ply,.obj", true).then(drop)}>
             <Upload className="h-4 w-4" />
-            رفع مسح
+            {tr("رفع مسح")}
           </button>
           <label className="flex items-center gap-2 text-sm font-semibold">
             <input type="checkbox" checked={autoModels} onChange={(e) => setAutoModels(e.target.checked)} />
-            إنشاء نماذج دراسية تلقائياً
+            {tr("إنشاء نماذج دراسية تلقائياً")}
           </label>
-          <p className="im-muted -mt-2 max-w-sm text-xs">على قواعد تقويمية، فور رفع مسح علوي وسفلي.</p>
+          <p className="im-muted -mt-2 max-w-sm text-xs">{tr("على قواعد تقويمية، فور رفع مسح علوي وسفلي.")}</p>
         </div>
       ) : (
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -208,37 +209,37 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                   {p.name}
                 </button>
               ))}
-              <button className="im-icon-btn" onClick={() => viewer.current?.reset()} aria-label="إعادة الضبط" title="إعادة الضبط">
+              <button className="im-icon-btn" onClick={() => viewer.current?.reset()} aria-label={tr("إعادة الضبط")} title={tr("إعادة الضبط")}>
                 <RotateCcw className="h-4 w-4" />
               </button>
               <span className="ms-auto flex flex-wrap gap-1">
                 {hasModels && (
                   <span className="im-seg" role="tablist">
                     <button role="tab" aria-selected={show === "scans"} onClick={() => setShow("scans")}>
-                      المسح
+                      {tr("المسح")}
                     </button>
                     <button role="tab" aria-selected={show === "models"} onClick={() => setShow("models")}>
-                      النماذج
+                      {tr("النماذج")}
                     </button>
                   </span>
                 )}
                 {show === "models" && hasModels && (
                   <span className="im-seg" role="tablist">
                     <button role="tab" aria-selected={!apart} onClick={() => setApart(false)}>
-                      مطبقة
+                      {tr("مطبقة")}
                     </button>
                     <button role="tab" aria-selected={apart} onClick={() => setApart(true)}>
-                      مفتوحة
+                      {tr("مفتوحة")}
                     </button>
                   </span>
                 )}
                 <button className={`im-btn im-btn-sm ${!stone ? "im-btn-primary" : ""}`} onClick={() => setStone(false)}>
-                  ألوان الماسح
+                  {tr("ألوان الماسح")}
                 </button>
                 <button className={`im-btn im-btn-sm ${stone ? "im-btn-primary" : ""}`} onClick={() => setStone(true)}>
-                  جبس
+                  {tr("جبس")}
                 </button>
-                <button className="im-icon-btn" onClick={exportPng} aria-label="تصدير صورة" title="تصدير صورة">
+                <button className="im-icon-btn" onClick={exportPng} aria-label={tr("تصدير صورة")} title={tr("تصدير صورة")}>
                   <Camera className="h-4 w-4" />
                 </button>
               </span>
@@ -248,7 +249,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
               {scans.length > 0 && !items.length && (
                 <p className="im-muted absolute inset-0 flex items-center justify-center gap-2 text-sm">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  جارٍ تحميل المسح…
+                  {tr("جارٍ تحميل المسح…")}
                 </p>
               )}
             </div>
@@ -257,29 +258,29 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
             <div className="im-card flex flex-wrap items-center gap-2 p-3">
               <button className="im-btn im-btn-sm" onClick={() => void pickFiles(".stl,.ply,.obj", true).then(drop)}>
                 <Upload className="h-4 w-4" />
-                رفع مسح
+                {tr("رفع مسح")}
               </button>
               <label className="flex items-center gap-2 text-xs">
                 <input type="checkbox" checked={autoModels} onChange={(e) => setAutoModels(e.target.checked)} />
-                نماذج دراسية تلقائياً
+                {tr("نماذج دراسية تلقائياً")}
               </label>
             </div>
             {models && models.visitId === ctx.visit?.id && (
               <div className="im-card p-3 text-sm">
-                <p className="font-semibold">النماذج الدراسية</p>
+                <p className="font-semibold">{tr("النماذج الدراسية")}</p>
                 <p className="flex items-center gap-1 text-xs" style={{ color: models.warn ? "var(--im-warn)" : models.error ? "var(--im-bad)" : "var(--im-muted)" }}>
                   {models.step && <Loader2 className="h-3 w-3 animate-spin" />}
-                  {models.warn ?? models.error ?? `جارٍ ${models.step}…`}
+                  {models.warn ?? models.error ?? tr("جارٍ {0}…", models.step)}
                 </p>
               </div>
             )}
             {canModel && (!models || models.visitId !== ctx.visit?.id || models.warn || models.error) && (
               <button className="im-btn im-btn-sm w-full" onClick={() => void makeModels()}>
                 <Box className="h-4 w-4" />
-                إنشاء النماذج الدراسية
+                {tr("إنشاء النماذج الدراسية")}
               </button>
             )}
-            {!upperScan !== !lowerScan && <p className="im-muted px-1 text-xs">للنماذج الدراسية: مسح علوي وسفلي، وحدّد الفك لكل مسح.</p>}
+            {!upperScan !== !lowerScan && <p className="im-muted px-1 text-xs">{tr("للنماذج الدراسية: مسح علوي وسفلي، وحدّد الفك لكل مسح.")}</p>}
             {myJobs.map((j) => (
               <div key={j.id} className="im-card p-3 text-sm">
                 <p className="truncate font-semibold" dir="ltr">
@@ -287,7 +288,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                 </p>
                 <p className="im-muted flex items-center gap-1 text-xs" style={j.error ? { color: "var(--im-bad)" } : undefined}>
                   {!j.error && <Loader2 className="h-3 w-3 animate-spin" />}
-                  {j.error ?? `جارٍ ${stepName(j.step)}…`}
+                  {j.error ?? tr("جارٍ {0}…", stepName(j.step))}
                 </p>
               </div>
             ))}
@@ -296,7 +297,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                 <p className="truncate font-semibold" dir="ltr">
                   {p.meta.name}
                 </p>
-                <p className="im-muted text-xs">{p.state === "failed" ? "تعذّر الرفع" : `جارٍ الرفع ${Math.round(p.progress * 100)}%`}</p>
+                <p className="im-muted text-xs">{p.state === "failed" ? tr("تعذّر الرفع") : tr("جارٍ الرفع {0}%", Math.round(p.progress * 100))}</p>
               </div>
             ))}
             {scans.map((f) => (
@@ -306,14 +307,14 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                     <p className="truncate font-semibold" dir="ltr" title={f.fileName}>
                       {f.fileName}
                     </p>
-                    <p className="im-muted text-xs">{f.kind === "studyModel" ? `نموذج دراسي ${f.jaw === "upper" ? "علوي" : "سفلي"}` : "مسح"}</p>
+                    <p className="im-muted text-xs">{f.kind === "studyModel" ? tr("نموذج دراسي {0}", f.jaw === "upper" ? tr("علوي") : tr("سفلي")) : tr("مسح")}</p>
                   </div>
-                  <button className="im-icon-btn !h-8 !w-8" onClick={() => setHidden((h) => ({ ...h, [f.id]: !h[f.id] }))} aria-label={hidden[f.id] ? "إظهار" : "إخفاء"}>
+                  <button className="im-icon-btn !h-8 !w-8" onClick={() => setHidden((h) => ({ ...h, [f.id]: !h[f.id] }))} aria-label={hidden[f.id] ? tr("إظهار") : tr("إخفاء")}>
                     {hidden[f.id] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
                 <label className="flex items-center gap-2 text-xs">
-                  الفك
+                  {tr("الفك")}
                   <select className="im-input !min-h-[36px] py-1 text-xs" value={f.jaw ?? "other"} onChange={(e) => void run(() => app.repo.updateFile(f.id, { jaw: e.target.value as Jaw }))}>
                     {(Object.keys(JAW_NAMES) as Jaw[]).map((j) => (
                       <option key={j} value={j}>
@@ -322,27 +323,27 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                     ))}
                   </select>
                 </label>
-                {f.kind === "studyModel" && <p className="text-xs" style={{ color: f.watertight ? "var(--im-good)" : "var(--im-warn)" }}>{f.watertight ? "مغلق وصالح للطباعة ✓" : "تحقق من الإغلاق"}</p>}
+                {f.kind === "studyModel" && <p className="text-xs" style={{ color: f.watertight ? "var(--im-good)" : "var(--im-warn)" }}>{f.watertight ? tr("مغلق وصالح للطباعة ✓") : tr("تحقق من الإغلاق")}</p>}
                 {f.compressed && (
                   <p className="text-xs" style={{ color: "var(--im-good)" }}>
-                    تم الضغط: {mb(f.compressed.originalBytes)} ← {mb(f.compressed.storedBytes)}
+                    {tr("تم الضغط: {0} ← {1}", mb(f.compressed.originalBytes), mb(f.compressed.storedBytes))}
                   </p>
                 )}
                 {info[f.id] && (
                   <p className="im-muted text-xs">
-                    {info[f.id].triangles.toLocaleString("en-US")} مثلث · <span dir="ltr">{info[f.id].size.map((n) => n.toFixed(1)).join(" × ")} mm</span>
+                    {info[f.id].triangles.toLocaleString("en-US")} {tr("مثلث")} · <span dir="ltr">{info[f.id].size.map((n) => n.toFixed(1)).join(" × ")} mm</span>
                   </p>
                 )}
                 <div className="flex gap-1">
                   <button className="im-btn im-btn-sm" disabled={!bytes[f.id]} onClick={() => void downloadStl(f)}>
                     <Download className="h-4 w-4" />
-                    {f.kind === "studyModel" ? "تنزيل للطباعة" : "تنزيل STL"}
+                    {f.kind === "studyModel" ? tr("تنزيل للطباعة") : tr("تنزيل STL")}
                   </button>
                   <button
                     className="im-icon-btn !h-8 !w-8"
-                    aria-label="حذف"
+                    aria-label={tr("حذف")}
                     onClick={async () => {
-                      if (await confirm({ title: "حذف المسح", text: `يُنقل «${f.fileName}» إلى سلة Google Drive.`, ok: "حذف", danger: true })) await run(() => app.repo.trashFile(f.id));
+                      if (await confirm({ title: tr("حذف المسح"), text: tr("يُنقل «{0}» إلى سلة Google Drive.", f.fileName), ok: tr("حذف"), danger: true })) await run(() => app.repo.trashFile(f.id));
                     }}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -350,7 +351,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                 </div>
               </div>
             ))}
-            {originals.length > 0 && <p className="im-muted px-1 text-xs">{originals.length} ملف أصلي محفوظ بجانب المضغوط (في تبويب الملفات).</p>}
+            {originals.length > 0 && <p className="im-muted px-1 text-xs">{originals.length} {tr("ملف أصلي محفوظ بجانب المضغوط (في تبويب الملفات).")}</p>}
             {extra}
           </aside>
         </div>

@@ -36,19 +36,21 @@ import {
   type StoredFile,
   type TreatmentStatus,
   type Visit,
+  visitLabel,
 } from "@/lib/imaging/types";
 import { errorText, useConfirm, useToast } from "./ui";
 import { PatientForm } from "./PatientForm";
 import { VisitForm } from "./VisitForm";
 import { Switch } from "./PatientsPage";
 import { exportPatientZip } from "./exportZip";
+import { isEn, tr } from "@/lib/imaging/lang";
 
 export type VisitTab = "files" | "slots" | "xrays" | "scans" | "ceph";
 export const VISIT_TABS: { id: VisitTab; name: string }[] = [
-  { id: "files", name: "الملفات" },
-  { id: "slots", name: "الخانات" },
-  { id: "xrays", name: "الأشعة" },
-  { id: "scans", name: "المسح ثلاثي الأبعاد" },
+  { id: "files", name: tr("الملفات") },
+  { id: "slots", name: tr("الخانات") },
+  { id: "xrays", name: tr("الأشعة") },
+  { id: "scans", name: tr("المسح ثلاثي الأبعاد") },
   // «التحليل» (ceph analysis) is postponed; its geometry is in lib/imaging/ceph and tested.
 ];
 
@@ -60,16 +62,16 @@ function spanText(from: string, to: string): string {
   );
   if (days < 31)
     return days === 1
-      ? "يوم واحد"
+      ? tr("يوم واحد")
       : days === 2
-        ? "يومان"
-        : `${days} ${days <= 10 ? "أيام" : "يوماً"}`;
+        ? tr("يومان")
+        : `${days} ${days <= 10 ? tr("أيام") : tr("يوماً")}`;
   const m = Math.round(days / 30.44);
   return m === 1
-    ? "شهر واحد"
+    ? tr("شهر واحد")
     : m === 2
-      ? "شهران"
-      : `${m} ${m <= 10 ? "أشهر" : "شهراً"}`;
+      ? tr("شهران")
+      : `${m} ${m <= 10 ? tr("أشهر") : tr("شهراً")}`;
 }
 
 export type PatientContext = {
@@ -183,14 +185,14 @@ export function PatientPage({
     return (
       <div className="p-6">
         <button className="im-btn im-btn-sm" onClick={onBack}>
-          <ArrowRight className="h-4 w-4" />
-          المرضى
+          <ArrowRight className="h-4 w-4 ltr:-scale-x-100" />
+          {tr("المرضى")}
         </button>
         <p className="im-card mt-4 p-6 text-center">{error}</p>
       </div>
     );
   if (!patient)
-    return <p className="im-muted p-8 text-center">جارٍ تحميل ملف المريض…</p>;
+    return <p className="im-muted p-8 text-center">{tr("جارٍ تحميل ملف المريض…")}</p>;
 
   const ctx: PatientContext = {
     repo,
@@ -217,20 +219,20 @@ export function PatientPage({
     if (s === patient.status) return;
     const err = await savePatient({ ...patient, status: s });
     if (err) toast(err, "error");
-    else toast(`الحالة الآن: ${STATUS_NAMES[s]}`);
+    else toast(tr("الحالة الآن: {0}", STATUS_NAMES[s]));
   };
   const removePatient = async () => {
     const ok = await confirm({
-      title: "حذف المريض",
-      text: "يُنقل مجلد المريض بكل زياراته وملفاته إلى سلة Google Drive (يمكن استرجاعه خلال 30 يوماً).",
-      ok: "حذف",
+      title: tr("حذف المريض"),
+      text: tr("يُنقل مجلد المريض بكل زياراته وملفاته إلى سلة Google Drive (يمكن استرجاعه خلال 30 يوماً)."),
+      ok: tr("حذف"),
       danger: true,
       typeToConfirm: patient.fileNo,
     });
     if (!ok) return;
     try {
       await repo.deletePatient(patient.id, patient.fileNo);
-      toast("تم نقل المريض إلى سلة Drive.");
+      toast(tr("تم نقل المريض إلى سلة Drive."));
       onPatientDeleted(patient.id);
     } catch (e) {
       toast(errorText(e instanceof RepoError ? e.code : ""), "error");
@@ -267,9 +269,9 @@ export function PatientPage({
   };
   const removeVisit = async (v: Visit) => {
     const ok = await confirm({
-      title: "حذف الزيارة",
-      text: `تُنقل زيارة «${v.label}» (${showDate(v.date)}) بكل ملفاتها إلى سلة Google Drive.`,
-      ok: "حذف",
+      title: tr("حذف الزيارة"),
+      text: tr("تُنقل زيارة «{0}» ({1}) بكل ملفاتها إلى سلة Google Drive.", visitLabel(v.label), showDate(v.date)),
+      ok: tr("حذف"),
       danger: true,
     });
     if (!ok) return;
@@ -288,12 +290,12 @@ export function PatientPage({
     if (next) onNavigate({ v: next.id });
   };
   const exportZip = async () => {
-    toast("جارٍ تجهيز ملف المريض…");
+    toast(tr("جارٍ تجهيز ملف المريض…"));
     try {
       const blob = await exportPatientZip(repo, patient, visits, files, () => undefined);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `ملف-${patient.fileNo}.zip`;
+      a.download = tr("ملف-{0}.zip", patient.fileNo);
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -318,8 +320,8 @@ export function PatientPage({
       {/* Header bar */}
       <header className="im-card flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
         <button className="im-btn im-btn-sm !border-0" onClick={onBack}>
-          <ArrowRight className="h-4 w-4" />
-          المرضى
+          <ArrowRight className="h-4 w-4 ltr:-scale-x-100" />
+          {tr("المرضى")}
         </button>
         <span className="h-8 w-px" style={{ background: "var(--im-line)" }} />
         <span className="im-avatar">
@@ -330,13 +332,13 @@ export function PatientPage({
             {patient.name}
           </span>
           <span className="im-muted block text-xs">
-            رقم الملف:{" "}
+            {tr("رقم الملف:")}{" "}
             <span dir="ltr" className={blur}>
               {patient.fileNo}
             </span>
-            {patient.gender && ` • ${patient.gender === "m" ? "ذكر" : "أنثى"}`}{" "}
+            {patient.gender && ` • ${patient.gender === "m" ? tr("ذكر") : tr("أنثى")}`}{" "}
             • {patient.doctor} • {BRANCH_NAMES[patient.branch]}
-            {patient.caseType && ` • ${patient.caseType}`}
+            {patient.caseType && ` • ${tr(patient.caseType)}`}
           </span>
         </span>
         <span className="ms-auto flex flex-wrap items-center gap-2">
@@ -346,7 +348,7 @@ export function PatientPage({
               onClick={() => setStatusMenu((x) => !x)}
               aria-haspopup="menu"
               aria-expanded={statusMenu}
-              aria-label="تغيير الحالة"
+              aria-label={tr("تغيير الحالة")}
             >
               <span className={`im-dot im-dot-${patient.status}`} />
               <b>{STATUS_NAMES[patient.status]}</b>
@@ -380,29 +382,29 @@ export function PatientPage({
           <button
             className="im-icon-btn !h-8 !w-8"
             onClick={() => void exportZip()}
-            aria-label="تصدير ملف المريض"
-            title="تصدير ملف المريض (zip)"
+            aria-label={tr("تصدير ملف المريض")}
+            title={tr("تصدير ملف المريض (zip)")}
           >
             <Archive className="h-4 w-4" />
           </button>
           <button
             className="im-icon-btn !h-8 !w-8"
             onClick={() => setEditing(true)}
-            aria-label="تعديل المريض"
-            title="تعديل"
+            aria-label={tr("تعديل المريض")}
+            title={tr("تعديل")}
           >
             <Pencil className="h-4 w-4" />
           </button>
           <button
             className="im-icon-btn !h-8 !w-8"
             onClick={() => void removePatient()}
-            aria-label="حذف المريض"
-            title="حذف"
+            aria-label={tr("حذف المريض")}
+            title={tr("حذف")}
           >
             <Trash2 className="h-4 w-4" />
           </button>
           <span className="h-6 w-px" style={{ background: "var(--im-line)" }} />
-          <Switch on={hide} onChange={onHide} label="إخفاء التفاصيل" />
+          <Switch on={hide} onChange={onHide} label={tr("إخفاء التفاصيل")} />
         </span>
       </header>
 
@@ -415,14 +417,14 @@ export function PatientPage({
             <button
               className="im-icon-btn !h-8 !w-8"
               onClick={() => (setSide("visits"), setCollapsed(false))}
-              aria-label="الزيارات"
+              aria-label={tr("الزيارات")}
             >
               <CalendarDays className="h-5 w-5" />
             </button>
             <button
               className="im-icon-btn !h-8 !w-8"
               onClick={() => (setSide("posts"), setCollapsed(false))}
-              aria-label="المنشورات"
+              aria-label={tr("المنشورات")}
             >
               <Images className="h-5 w-5" />
             </button>
@@ -433,30 +435,30 @@ export function PatientPage({
             <button
               className="im-icon-btn !h-8 !w-8"
               onClick={() => setVisitForm("new")}
-              aria-label="زيارة جديدة"
+              aria-label={tr("زيارة جديدة")}
             >
               <Plus className="h-5 w-5" />
             </button>
             <button
               className="im-icon-btn !h-8 !w-8"
               onClick={() => step(-1)}
-              aria-label="الزيارة السابقة"
+              aria-label={tr("الزيارة السابقة")}
             >
               <ChevronUp className="h-5 w-5" />
             </button>
             <button
               className="im-icon-btn !h-8 !w-8"
               onClick={() => step(1)}
-              aria-label="الزيارة التالية"
+              aria-label={tr("الزيارة التالية")}
             >
               <ChevronDown className="h-5 w-5" />
             </button>
             <button
               className="im-icon-btn !h-8 !w-8"
               onClick={() => setCollapsed(false)}
-              aria-label="توسيع"
+              aria-label={tr("توسيع")}
             >
-              <ChevronsLeft className="h-5 w-5" />
+              <ChevronsLeft className="h-5 w-5 ltr:-scale-x-100" />
             </button>
           </aside>
         ) : (
@@ -467,14 +469,14 @@ export function PatientPage({
                 aria-selected={side === "visits"}
                 onClick={() => setSide("visits")}
               >
-                الزيارات ({visits.length})
+                {tr("الزيارات ({0})", visits.length)}
               </button>
               <button
                 role="tab"
                 aria-selected={side === "posts"}
                 onClick={() => setSide("posts")}
               >
-                المنشورات
+                {tr("المنشورات")}
               </button>
             </div>
             {side === "visits" ? (
@@ -486,40 +488,40 @@ export function PatientPage({
                   <button
                     className="im-icon-btn !h-8 !w-8"
                     onClick={() => setVisitForm("new")}
-                    aria-label="زيارة جديدة"
-                    title="زيارة جديدة"
+                    aria-label={tr("زيارة جديدة")}
+                    title={tr("زيارة جديدة")}
                   >
                     <Plus className="h-4 w-4" />
                   </button>
                   <button
                     className="im-icon-btn !h-8 !w-8"
                     onClick={() => step(-1)}
-                    aria-label="الزيارة السابقة"
-                    title="السابقة"
+                    aria-label={tr("الزيارة السابقة")}
+                    title={tr("السابقة")}
                   >
                     <ChevronUp className="h-4 w-4" />
                   </button>
                   <button
                     className="im-icon-btn !h-8 !w-8"
                     onClick={() => step(1)}
-                    aria-label="الزيارة التالية"
-                    title="التالية"
+                    aria-label={tr("الزيارة التالية")}
+                    title={tr("التالية")}
                   >
                     <ChevronDown className="h-4 w-4" />
                   </button>
                   <button
                     className="im-icon-btn !h-8 !w-8"
                     onClick={() => setCollapsed(true)}
-                    aria-label="طي القائمة"
-                    title="طي"
+                    aria-label={tr("طي القائمة")}
+                    title={tr("طي")}
                   >
-                    <ChevronsRight className="h-4 w-4" />
+                    <ChevronsRight className="h-4 w-4 ltr:-scale-x-100" />
                   </button>
                 </div>
                 <ul className="mt-2 space-y-1">
                   {visits.length === 0 && (
                     <li className="im-muted px-2 py-3 text-xs">
-                      لا توجد زيارات بعد.
+                      {tr("لا توجد زيارات بعد.")}
                     </li>
                   )}
                   {visits.map((v) => {
@@ -550,10 +552,10 @@ export function PatientPage({
                         >
                           <span className="flex items-center gap-1.5">
                             <span className="truncate text-sm font-bold">
-                              {v.label}
+                              {visitLabel(v.label)}
                             </span>
                             <span className="im-chip !px-1.5 !py-0 text-[10px]">
-                              {counts.get(v.id) ?? 0} صور
+                              {counts.get(v.id) ?? 0} {tr("صور")}
                             </span>
                           </span>
                           <span className="im-muted block text-[11px]">
@@ -564,14 +566,14 @@ export function PatientPage({
                         <button
                           className="im-icon-btn !h-8 !w-8 opacity-70 group-hover:opacity-100"
                           onClick={() => setVisitForm(v)}
-                          aria-label={`تعديل ${v.label}`}
+                          aria-label={tr("تعديل {0}", visitLabel(v.label))}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
                           className="im-icon-btn !h-8 !w-8 opacity-70 group-hover:opacity-100"
                           onClick={() => void removeVisit(v)}
-                          aria-label={`حذف ${v.label}`}
+                          aria-label={tr("حذف {0}", visitLabel(v.label))}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -584,7 +586,7 @@ export function PatientPage({
                     className="im-muted mt-2 border-t px-2 pt-2 text-[11px]"
                     style={{ borderColor: "var(--im-line)" }}
                   >
-                    مدة العلاج {spanText(first, last)}
+                    {tr("مدة العلاج {0}", spanText(first, last))}
                   </p>
                 )}
               </>
@@ -594,7 +596,7 @@ export function PatientPage({
                   renderPosts(ctx)
                 ) : (
                   <p className="im-muted px-2 py-4 text-xs">
-                    لا توجد منشورات بعد.
+                    {tr("لا توجد منشورات بعد.")}
                   </p>
                 )}
               </div>
@@ -607,17 +609,17 @@ export function PatientPage({
           {!visit ? (
             <div className="im-dashed flex flex-col items-center gap-3 px-6 py-14 text-center">
               <CalendarDays className="im-muted h-9 w-9" />
-              <p className="font-bold">لا توجد زيارات لهذا المريض بعد</p>
+              <p className="font-bold">{tr("لا توجد زيارات لهذا المريض بعد")}</p>
               <p className="im-muted max-w-sm text-sm">
-                أضف أول زيارة (استشارة، أو سجلات قبل العلاج) لتبدأ برفع الصور
-                والأشعة والمسح.
+                {tr("أضف أول زيارة (استشارة، أو سجلات قبل العلاج) لتبدأ برفع الصور")}
+                {tr("والأشعة والمسح.")}
               </p>
               <button
                 className="im-btn im-btn-primary"
                 onClick={() => setVisitForm("new")}
               >
                 <Plus className="h-4 w-4" />
-                زيارة جديدة
+                {tr("زيارة جديدة")}
               </button>
             </div>
           ) : (
@@ -663,8 +665,8 @@ export function PatientPage({
                     className="im-icon-btn !h-8 !w-8 border"
                     style={{ borderColor: "var(--im-line)" }}
                     onClick={toggleFull}
-                    aria-label="ملء الشاشة"
-                    title="ملء الشاشة"
+                    aria-label={tr("ملء الشاشة")}
+                    title={tr("ملء الشاشة")}
                   >
                     {full ? (
                       <Minimize className="h-4 w-4" />

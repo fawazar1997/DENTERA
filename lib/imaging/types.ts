@@ -1,4 +1,5 @@
 // Dentera Imaging (ملف التصوير): the case record's data, shared by the browser and the server.
+import { isEn, tr } from "./lang";
 // Everything lives in the clinic's Google Drive (one folder chosen in the control panel).
 
 export type Branch = "abha" | "khamis";
@@ -122,31 +123,36 @@ export interface Post {
   version?: string;
 }
 
-export const BRANCH_NAMES: Record<Branch, string> = { abha: "أبها", khamis: "خميس مشيط" };
-export const STATUS_NAMES: Record<TreatmentStatus, string> = { registration: "تسجيل", active: "نشط", finished: "منتهٍ" };
+export const BRANCH_NAMES: Record<Branch, string> = { abha: tr("أبها"), khamis: tr("خميس مشيط") };
+export const STATUS_NAMES: Record<TreatmentStatus, string> = { registration: tr("تسجيل"), active: tr("نشط"), finished: tr("منتهٍ") };
+/** A visit's name as shown: the default names (and «متابعة 3») follow the UI language; names typed by hand stay as typed. */
+export const visitLabel = (label: string) => {
+  const n = /^متابعة (\d+)$/.exec(label);
+  return n ? tr("متابعة {0}", n[1]) : tr(label);
+};
 export const VISIT_TYPE_NAMES: Record<VisitType, string> = {
-  consultation: "استشارة",
-  records: "سجلات",
-  followup: "متابعة",
-  debond: "فك التقويم",
-  retention: "تثبيت",
+  consultation: tr("استشارة"),
+  records: tr("سجلات"),
+  followup: tr("متابعة"),
+  debond: tr("فك التقويم"),
+  retention: tr("تثبيت"),
 };
 
 /** The 9 photo slots in grid order (start → end, row by row). */
 export const PHOTO_SLOTS: { id: SlotId; name: string; file: string }[] = [
-  { id: "ex_front", name: "أمامي", file: "01-أمامي" },
-  { id: "ex_smile", name: "أمامي مبتسم", file: "02-أمامي مبتسم" },
-  { id: "ex_profile", name: "جانبي أيمن", file: "03-جانبي أيمن" },
-  { id: "occ_upper", name: "إطباقي علوي", file: "04-إطباقي علوي" },
-  { id: "smile_zoom", name: "ابتسامة مقرّبة", file: "05-ابتسامة مقربة" },
-  { id: "occ_lower", name: "إطباقي سفلي", file: "06-إطباقي سفلي" },
-  { id: "in_right", name: "داخل الفم يمين", file: "07-داخل الفم يمين" },
-  { id: "in_front", name: "داخل الفم أمامي", file: "08-داخل الفم أمامي" },
-  { id: "in_left", name: "داخل الفم يسار", file: "09-داخل الفم يسار" },
+  { id: "ex_front", name: tr("أمامي"), file: "01-أمامي" },
+  { id: "ex_smile", name: tr("أمامي مبتسم"), file: "02-أمامي مبتسم" },
+  { id: "ex_profile", name: tr("جانبي أيمن"), file: "03-جانبي أيمن" },
+  { id: "occ_upper", name: tr("إطباقي علوي"), file: "04-إطباقي علوي" },
+  { id: "smile_zoom", name: tr("ابتسامة مقرّبة"), file: "05-ابتسامة مقربة" },
+  { id: "occ_lower", name: tr("إطباقي سفلي"), file: "06-إطباقي سفلي" },
+  { id: "in_right", name: tr("داخل الفم يمين"), file: "07-داخل الفم يمين" },
+  { id: "in_front", name: tr("داخل الفم أمامي"), file: "08-داخل الفم أمامي" },
+  { id: "in_left", name: tr("داخل الفم يسار"), file: "09-داخل الفم يسار" },
 ];
 export const XRAY_SLOTS: { id: SlotId; name: string; file: string }[] = [
-  { id: "xr_opg", name: "بانوراما OPG", file: "OPG" },
-  { id: "xr_ceph", name: "سيفالومتري جانبي", file: "Ceph" },
+  { id: "xr_opg", name: tr("بانوراما OPG"), file: "OPG" },
+  { id: "xr_ceph", name: tr("سيفالومتري جانبي"), file: "Ceph" },
 ];
 export const SLOT_NAMES: Record<SlotId, string> = Object.fromEntries([...PHOTO_SLOTS, ...XRAY_SLOTS].map((s) => [s.id, s.name])) as Record<SlotId, string>;
 
@@ -166,6 +172,14 @@ export const today = () => new Date(Date.now() + 3 * 3600_000).toISOString().sli
 /** "منذ 3 أشهر" / "منذ 12 يوماً" from a YYYY-MM-DD date. */
 export function sinceText(date: string, now = today()): string {
   const days = Math.max(0, Math.round((Date.parse(now) - Date.parse(date)) / 86400_000));
+  if (isEn()) {
+    if (days === 0) return "since today";
+    if (days < 31) return `for ${days} day${days === 1 ? "" : "s"}`;
+    const m = Math.floor(days / 30.44);
+    if (m < 12) return `for ${m} month${m === 1 ? "" : "s"}`;
+    const y = Math.floor(m / 12);
+    return `for ${y} year${y === 1 ? "" : "s"}${m % 12 ? ` ${m % 12} mo` : ""}`;
+  }
   if (days < 31) return days === 0 ? "منذ اليوم" : days === 1 ? "منذ يوم" : days === 2 ? "منذ يومين" : `منذ ${days} ${days <= 10 ? "أيام" : "يوماً"}`;
   const months = Math.floor(days / 30.44);
   if (months < 12) return months === 1 ? "منذ شهر" : months === 2 ? "منذ شهرين" : `منذ ${months} ${months <= 10 ? "أشهر" : "شهراً"}`;

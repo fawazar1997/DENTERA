@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Columns2, Download, ImageIcon, Rows2 } from "lucide-react";
 import { decode } from "@/lib/imaging/client/images";
 import { RepoError } from "@/lib/imaging/client/repo";
-import { PHOTO_SLOTS, today, VISIT_TYPE_NAMES, type Post, type StoredFile } from "@/lib/imaging/types";
+import { PHOTO_SLOTS, today, VISIT_TYPE_NAMES, visitLabel, type Post, type StoredFile } from "@/lib/imaging/types";
 import type { AppContext } from "../ImagingApp";
 import type { PatientContext } from "../PatientPage";
 import { errorText, useToast } from "../ui";
@@ -13,6 +13,7 @@ import { areas, drawPost, SIZES, type Side } from "./render";
 
 type Pick = NonNullable<Post["before"]>;
 import { POSTS_CHANGED } from "./events";
+import { tr } from "@/lib/imaging/lang";
 
 /** «إنشاء منشور»: a two-step wizard (المحتوى ← التصدير) with a live preview. */
 export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext; app: AppContext; post?: Post; onClose: () => void }) {
@@ -41,7 +42,7 @@ export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext;
       size: "post",
       before: defaults.before,
       after: defaults.after,
-      labels: { before: "قبل", after: "بعد" },
+      labels: { before: tr("قبل"), after: tr("بعد") },
       doctorLine: ctx.patient.doctor,
       brandFrame: true,
       createdAt: "",
@@ -116,7 +117,7 @@ export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext;
     try {
       drawPost(canvas.current, p, sides, logo.current, false);
       const blob = await new Promise<Blob>((res, rej) => canvas.current!.toBlob((b) => (b ? res(b) : rej(new Error("canvas"))), `image/${format}`, 0.92));
-      const name = `${today()} - ${p.mode === "single" ? "صورة" : "قبل وبعد"}.${format === "png" ? "png" : "jpg"}`;
+      const name = `${today()} - ${p.mode === "single" ? tr("صورة") : tr("قبل وبعد")}.${format === "png" ? "png" : "jpg"}`;
       // Download now.
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -135,7 +136,7 @@ export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext;
       if (!ctx.patient.consentAt) await app.repo.updatePatient({ ...(await app.repo.getPatient(ctx.patient.id)), consentAt: new Date().toISOString() }).catch(() => undefined);
       await ctx.reloadFiles();
       window.dispatchEvent(new Event(POSTS_CHANGED));
-      toast("تم تصدير المنشور وحفظه في ملف المريض.");
+      toast(tr("تم تصدير المنشور وحفظه في ملف المريض."));
     } catch (e) {
       toast(errorText(e instanceof RepoError ? e.code : ""), "error");
     } finally {
@@ -155,13 +156,13 @@ export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext;
   );
 
   return (
-    <div className="im-root fixed inset-0 z-50 flex flex-col" style={{ background: "var(--im-bg)" }} role="dialog" aria-modal="true" aria-label="إنشاء منشور">
+    <div className="im-root fixed inset-0 z-50 flex flex-col" style={{ background: "var(--im-bg)" }} role="dialog" aria-modal="true" aria-label={tr("إنشاء منشور")}>
       <header className="flex h-14 flex-shrink-0 items-center gap-3 border-b px-3" style={{ background: "var(--im-surface)", borderColor: "var(--im-line)" }}>
-        <button className="im-icon-btn" onClick={step === 2 ? () => setStep(1) : onClose} aria-label={step === 2 ? "السابق" : "إغلاق"}>
-          <ArrowRight className="h-5 w-5" />
+        <button className="im-icon-btn" onClick={step === 2 ? () => setStep(1) : onClose} aria-label={step === 2 ? tr("السابق") : tr("إغلاق")}>
+          <ArrowRight className="h-5 w-5 ltr:-scale-x-100" />
         </button>
         <p className="font-extrabold">
-          إنشاء منشور <span className="im-muted text-sm font-normal">· {step === 1 ? "المحتوى" : "التصدير"}</span>
+          {tr("إنشاء منشور")} <span className="im-muted text-sm font-normal">· {step === 1 ? tr("المحتوى") : tr("التصدير")}</span>
         </p>
         <span className="flex gap-1">
           {[1, 2].map((n) => (
@@ -171,12 +172,12 @@ export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext;
         <span className="ms-auto">
           {step === 1 ? (
             <button className="im-btn im-btn-primary" disabled={!ready} onClick={() => setStep(2)}>
-              التالي
+              {tr("التالي")}
             </button>
           ) : (
             <button className="im-btn im-btn-primary" disabled={!ready || !consent || busy} onClick={() => void exportPost()}>
               <Download className="h-4 w-4" />
-              {busy ? "جارٍ التصدير…" : "تصدير"}
+              {busy ? tr("جارٍ التصدير…") : tr("تصدير")}
             </button>
           )}
         </span>
@@ -186,13 +187,13 @@ export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext;
           {step === 1 ? (
             <>
               <section>
-                <p className="im-muted mb-1.5 text-[11px] font-bold">نوع التصدير</p>
-                <Seg value={p.mode} options={[["beforeAfter", "قبل وبعد"], ["single", "صورة واحدة"]]} onChange={(mode) => setP({ ...p, mode })} />
+                <p className="im-muted mb-1.5 text-[11px] font-bold">{tr("نوع التصدير")}</p>
+                <Seg value={p.mode} options={[["beforeAfter", tr("قبل وبعد")], ["single", tr("صورة واحدة")]]} onChange={(mode) => setP({ ...p, mode })} />
               </section>
               {p.mode === "beforeAfter" && (
                 <section>
-                  <p className="im-muted mb-1.5 text-[11px] font-bold">التخطيط</p>
-                  <Seg value={p.layout} options={[["stacked", "فوق بعض", <Rows2 key="r" className="h-4 w-4" />], ["sideBySide", "جنباً إلى جنب", <Columns2 key="c" className="h-4 w-4" />]]} onChange={(layout) => setP({ ...p, layout })} />
+                  <p className="im-muted mb-1.5 text-[11px] font-bold">{tr("التخطيط")}</p>
+                  <Seg value={p.layout} options={[["stacked", tr("فوق بعض"), <Rows2 key="r" className="h-4 w-4" />], ["sideBySide", tr("جنباً إلى جنب"), <Columns2 key="c" className="h-4 w-4" />]]} onChange={(layout) => setP({ ...p, layout })} />
                 </section>
               )}
               {(p.mode === "single" ? (["before"] as const) : (["before", "after"] as const)).map((k) => (
@@ -200,19 +201,19 @@ export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext;
                   <div className="flex items-center justify-between">
                     <p className="flex items-center gap-1.5 text-sm font-bold">
                       <span className="im-dot" style={{ background: k === "before" ? "#DAACAB" : "var(--im-accent)" }} />
-                      {p.mode === "single" ? "الصورة" : k === "before" ? "صورة قبل" : "صورة بعد"}
+                      {p.mode === "single" ? tr("الصورة") : k === "before" ? tr("صورة قبل") : tr("صورة بعد")}
                     </p>
-                    <span className="im-muted text-xs">اختر واحدة</span>
+                    <span className="im-muted text-xs">{tr("اختر واحدة")}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {ctx.visits.map((v) => (
                       <button key={v.id} className="im-chip" style={visitFor[k] === v.id ? { background: "var(--im-brand)", color: "var(--im-on-brand)" } : undefined} onClick={() => setVisitFor({ ...visitFor, [k]: v.id })}>
-                        {v.label || VISIT_TYPE_NAMES[v.type]}
+                        {visitLabel(v.label) || VISIT_TYPE_NAMES[v.type]}
                       </button>
                     ))}
                   </div>
                   <div className="mt-2 grid grid-cols-3 gap-1.5">
-                    {visitFor[k] && photos(visitFor[k]!).length === 0 && <p className="im-muted col-span-3 rounded-lg bg-[var(--im-surface-2)] px-3 py-4 text-center text-xs">لا توجد صور في هذه الزيارة</p>}
+                    {visitFor[k] && photos(visitFor[k]!).length === 0 && <p className="im-muted col-span-3 rounded-lg bg-[var(--im-surface-2)] px-3 py-4 text-center text-xs">{tr("لا توجد صور في هذه الزيارة")}</p>}
                     {visitFor[k] &&
                       photos(visitFor[k]!).map((f) => (
                         <Thumb key={f.id} f={f} app={app} on={p[k]?.fileId === f.id} onPick={() => setP({ ...p, [k]: { visitId: visitFor[k]!, fileId: f.id, panX: 0, panY: 0, zoom: 1 } })} />
@@ -220,12 +221,12 @@ export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext;
                   </div>
                 </section>
               ))}
-              {ready && <p className="im-muted text-xs">اسحب داخل المعاينة لمحاذاة كل صورة، واستخدم عجلة الفأرة للتكبير.</p>}
+              {ready && <p className="im-muted text-xs">{tr("اسحب داخل المعاينة لمحاذاة كل صورة، واستخدم عجلة الفأرة للتكبير.")}</p>}
             </>
           ) : (
             <>
               <section>
-                <p className="im-muted mb-1.5 text-[11px] font-bold">المقاس</p>
+                <p className="im-muted mb-1.5 text-[11px] font-bold">{tr("المقاس")}</p>
                 <div className="space-y-1">
                   {(Object.keys(SIZES) as Post["size"][]).map((s) => (
                     <label key={s} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-[var(--im-surface-2)]">
@@ -238,30 +239,30 @@ export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext;
               {p.mode === "beforeAfter" && (
                 <section className="grid grid-cols-2 gap-2">
                   <label className="im-label">
-                    عنوان قبل
+                    {tr("عنوان قبل")}
                     <input className="im-input mt-1" value={p.labels.before} maxLength={20} onChange={(e) => setP({ ...p, labels: { ...p.labels, before: e.target.value } })} />
                   </label>
                   <label className="im-label">
-                    عنوان بعد
+                    {tr("عنوان بعد")}
                     <input className="im-input mt-1" value={p.labels.after} maxLength={20} onChange={(e) => setP({ ...p, labels: { ...p.labels, after: e.target.value } })} />
                   </label>
                 </section>
               )}
               <label className="im-label">
-                سطر الطبيب (اختياري)
+                {tr("سطر الطبيب (اختياري)")}
                 <input className="im-input mt-1" value={p.doctorLine ?? ""} maxLength={50} onChange={(e) => setP({ ...p, doctorLine: e.target.value || undefined })} />
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={p.brandFrame} onChange={(e) => setP({ ...p, brandFrame: e.target.checked })} />
-                إطار وشعار دنتيرا
+                {tr("إطار وشعار دنتيرا")}
               </label>
               <section>
-                <p className="im-muted mb-1.5 text-[11px] font-bold">الصيغة</p>
+                <p className="im-muted mb-1.5 text-[11px] font-bold">{tr("الصيغة")}</p>
                 <Seg value={format} options={[["png", "PNG"], ["jpeg", "JPEG"]]} onChange={setFormat} />
               </section>
               <label className="flex items-start gap-2 rounded-xl p-3 text-sm font-semibold" style={{ background: consent ? "var(--im-good-soft)" : "var(--im-warn-soft)" }}>
                 <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                تم الحصول على موافقة المريض الكتابية على النشر
+                {tr("تم الحصول على موافقة المريض الكتابية على النشر")}
               </label>
             </>
           )}
@@ -303,7 +304,7 @@ export function PostComposer({ ctx, app, post, onClose }: { ctx: PatientContext;
           ) : (
             <div className="im-muted flex aspect-square w-full max-w-xl flex-col items-center justify-center gap-2 rounded-xl text-sm" style={{ background: "var(--im-surface-2)" }}>
               <ImageIcon className="h-8 w-8" />
-              {p.mode === "single" ? "اختر صورة للمعاينة" : "اختر صورة قبل وبعد للمعاينة"}
+              {p.mode === "single" ? tr("اختر صورة للمعاينة") : tr("اختر صورة قبل وبعد للمعاينة")}
             </div>
           )}
         </div>

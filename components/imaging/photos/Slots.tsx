@@ -37,6 +37,7 @@ import {
   visitFiles,
   type Sorted,
 } from "./upload";
+import { tr } from "@/lib/imaging/lang";
 
 type Ops = {
   ctx: PatientContext;
@@ -60,7 +61,7 @@ function useOps(ctx: PatientContext, app: AppContext) {
     } catch (e) {
       toast(
         e instanceof Error && e.message === "not-image"
-          ? "هذا الملف ليس صورة."
+          ? tr("هذا الملف ليس صورة.")
           : errorText(e instanceof RepoError ? e.code : ""),
         "error",
       );
@@ -191,7 +192,7 @@ function SlotCell({
                 e.dataTransfer.effectAllowed = "move";
               }}
               onClick={() => ops.open(file)}
-              aria-label={`${name}: عرض بالحجم الكامل`}
+              aria-label={tr("{0}: عرض بالحجم الكامل", name)}
             >
               {thumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -208,16 +209,16 @@ function SlotCell({
                   <span className="im-ink2 max-w-full truncate text-[11px] font-semibold" dir="ltr">
                     {file.fileName}
                   </span>
-                  <span className="im-muted text-[10px]">لا تتوفر معاينة</span>
+                  <span className="im-muted text-[10px]">{tr("لا تتوفر معاينة")}</span>
                 </span>
               ) : (
-                <span className="im-muted text-xs">جارٍ التحميل…</span>
+                <span className="im-muted text-xs">{tr("جارٍ التحميل…")}</span>
               )}
             </button>
             <button
               className="absolute end-1 top-1 flex h-9 w-9 items-center justify-center rounded-lg bg-black/45 text-white hover:bg-black/65"
               onClick={() => setMenu((m) => !m)}
-              aria-label={`خيارات ${name}`}
+              aria-label={tr("خيارات {0}", name)}
               aria-haspopup="menu"
             >
               <MoreVertical className="h-4 w-4" />
@@ -252,20 +253,20 @@ function SlotCell({
                         void ops.run(() => app.repo.assignSlot(file.id, null))
                       )}
                     >
-                      غير مصنف
+                      {tr("غير مصنف")}
                     </button>
                   </>
                 ) : (
                   [
                     {
                       icon: Expand,
-                      label: "عرض بالحجم الكامل",
+                      label: tr("عرض بالحجم الكامل"),
                       fn: () => ops.open(file),
                     },
-                    { icon: Replace, label: "استبدال", fn: () => void pick() },
+                    { icon: Replace, label: tr("استبدال"), fn: () => void pick() },
                     {
                       icon: RotateCw,
-                      label: "تدوير 90°",
+                      label: tr("تدوير 90°"),
                       fn: () =>
                         void ops.run(() =>
                           app.repo.updateFile(file.id, {
@@ -275,7 +276,7 @@ function SlotCell({
                     },
                     {
                       icon: FlipHorizontal,
-                      label: "قلب أفقي",
+                      label: tr("قلب أفقي"),
                       fn: () =>
                         void ops.run(() =>
                           app.repo.updateFile(file.id, { flip: !file.flip }),
@@ -283,26 +284,26 @@ function SlotCell({
                     },
                     {
                       icon: ArrowLeftRight,
-                      label: "نقل إلى خانة…",
+                      label: tr("نقل إلى خانة…"),
                       fn: () => setMoveMenu(true),
                       keep: true,
                     },
                     {
                       icon: Trash2,
-                      label: "حذف",
+                      label: tr("حذف"),
                       danger: true,
                       fn: async () => {
                         if (
                           await confirm({
-                            title: "حذف الصورة",
-                            text: `تُنقل صورة «${name}» إلى سلة Google Drive.`,
-                            ok: "حذف",
+                            title: tr("حذف الصورة"),
+                            text: tr("تُنقل صورة «{0}» إلى سلة Google Drive.", name),
+                            ok: tr("حذف"),
                             danger: true,
                           })
                         )
                           await ops.run(
                             () => app.repo.trashFile(file.id),
-                            "تم الحذف.",
+                            tr("تم الحذف."),
                           );
                       },
                     },
@@ -337,19 +338,19 @@ function SlotCell({
             )}
             <span className="relative rounded-md bg-black/60 px-2 py-1 text-xs font-semibold text-white">
               {pending.state === "failed"
-                ? "تعذّر الرفع"
-                : `جارٍ الرفع ${Math.round(pending.progress * 100)}%`}
+                ? tr("تعذّر الرفع")
+                : tr("جارٍ الرفع {0}%", Math.round(pending.progress * 100))}
             </span>
           </div>
         ) : (
           <button
             className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-xl p-3 text-[var(--im-slot)] hover:bg-[var(--im-brand-soft)]"
             onClick={() => void pick()}
-            aria-label={`إضافة صورة: ${name}`}
+            aria-label={tr("إضافة صورة: {0}", name)}
           >
             <SlotArt
               slot={slot}
-              className={wide ? "h-3/5 w-auto" : "h-3/5 w-3/5"}
+              className="h-[62%] w-[80%]"
             />
             <span
               className="absolute bottom-2 end-2 flex h-6 w-6 items-center justify-center rounded-full text-base font-bold leading-none"
@@ -409,7 +410,7 @@ function Strip({
       <p className="im-muted mb-2 text-xs">{hint}</p>
       <div className="im-scroll flex gap-2 overflow-x-auto pb-1">
         {files.length === 0 && (
-          <p className="im-muted py-3 text-xs">لا يوجد.</p>
+          <p className="im-muted py-3 text-xs">{tr("لا يوجد.")}</p>
         )}
         {files.map((f) => (
           <StripItem key={f.id} f={f} ops={ops} />
@@ -464,7 +465,7 @@ export function VisitDropZone({
     try {
       setReview(await uploadBatch(files, ctx, app, only));
     } catch {
-      toast("تعذّرت قراءة الملفات.", "error");
+      toast(tr("تعذّرت قراءة الملفات."), "error");
     }
   };
   return (
@@ -486,7 +487,7 @@ export function VisitDropZone({
       {over && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl">
           <span className="im-card px-4 py-2 font-bold shadow-lg">
-            أفلت الملفات هنا: تُفرز تلقائياً في الخانات
+            {tr("أفلت الملفات هنا: تُفرز تلقائياً في الخانات")}
           </span>
         </div>
       )}
@@ -510,11 +511,11 @@ function ReviewStrip({
       role="status"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-bold">تمت الفرزة — راجع وصحح بالسحب</p>
+        <p className="text-sm font-bold">{tr("تمت الفرزة — راجع وصحح بالسحب")}</p>
         <button
           className="im-icon-btn !h-8 !w-8"
           onClick={onClose}
-          aria-label="إغلاق"
+          aria-label={tr("إغلاق")}
         >
           <X className="h-4 w-4" />
         </button>
@@ -543,8 +544,8 @@ function ReviewItem({ it }: { it: Sorted }) {
         {it.slot
           ? SLOT_NAMES[it.slot]
           : it.kind === "scan"
-            ? "مسح ثلاثي الأبعاد"
-            : "غير مصنف"}
+            ? tr("مسح ثلاثي الأبعاد")
+            : tr("غير مصنف")}
       </figcaption>
     </figure>
   );
@@ -574,8 +575,8 @@ export function SlotsTab({
             (f) => f.kind === "photo" && !f.slot && /^image\//.test(f.mime),
           )}
           ops={ops}
-          title="صور غير مصنفة"
-          hint="اسحب صورة إلى خانتها، أو اسحب صورة من خانة إلى هنا لإخراجها. أفلت عدة صور على هذه المنطقة لتُفرز تلقائياً."
+          title={tr("صور غير مصنفة")}
+          hint={tr("اسحب صورة إلى خانتها، أو اسحب صورة من خانة إلى هنا لإخراجها. أفلت عدة صور على هذه المنطقة لتُفرز تلقائياً.")}
         />
       </div>
       {box}
@@ -613,8 +614,8 @@ export function XraysTab({
         <Strip
           files={files.filter((f) => f.kind === "xray" && !f.slot)}
           ops={ops}
-          title="أشعة أخرى"
-          hint="اسحب الأشعة من الأسفل إلى البانوراما أو السيفالومتري، وتبقى البقية غير مصنفة."
+          title={tr("أشعة أخرى")}
+          hint={tr("اسحب الأشعة من الأسفل إلى البانوراما أو السيفالومتري، وتبقى البقية غير مصنفة.")}
         />
       </div>
       {box}
@@ -624,16 +625,16 @@ export function XraysTab({
 
 const size = (n: number) =>
   n > 1024 * 1024
-    ? `${(n / 1024 / 1024).toFixed(1)} ميجابايت`
-    : `${Math.max(1, Math.round(n / 1024))} كيلوبايت`;
+    ? tr("{0} ميجابايت", (n / 1024 / 1024).toFixed(1))
+    : tr("{0} كيلوبايت", Math.max(1, Math.round(n / 1024)));
 const KIND_NAMES: Record<StoredFile["kind"], string> = {
-  photo: "صورة",
-  xray: "أشعة",
-  scan: "مسح",
-  studyModel: "نموذج دراسي",
-  report: "تقرير",
-  tracing: "تتبع",
-  post: "منشور",
+  photo: tr("صورة"),
+  xray: tr("أشعة"),
+  scan: tr("مسح"),
+  studyModel: tr("نموذج دراسي"),
+  report: tr("تقرير"),
+  tracing: tr("تتبع"),
+  post: tr("منشور"),
 };
 
 /** «الملفات»: everything in the visit, including what isn't in a slot. */
@@ -655,8 +656,8 @@ export function FilesTab({
           <div className="space-y-3">
             <div className="im-card flex flex-wrap items-center justify-between gap-2 p-3">
               <p className="text-sm">
-                <b>{files.length}</b> ملف في هذه الزيارة
-                {pending.length ? ` · ${pending.length} بانتظار الرفع` : ""}
+                <b>{files.length}</b> {tr("ملف في هذه الزيارة")}
+                {pending.length ? tr(" · {0} بانتظار الرفع", pending.length) : ""}
               </p>
               <button
                 className="im-btn im-btn-sm"
@@ -665,16 +666,16 @@ export function FilesTab({
                 }
               >
                 <Upload className="h-4 w-4" />
-                رفع دفعة واحدة
+                {tr("رفع دفعة واحدة")}
               </button>
             </div>
             {files.length === 0 && !pending.length ? (
               <div className="im-card flex flex-col items-center gap-2 px-6 py-12 text-center">
                 <ImagePlus className="im-muted h-8 w-8" />
-                <p className="font-bold">لا توجد ملفات في هذه الزيارة</p>
+                <p className="font-bold">{tr("لا توجد ملفات في هذه الزيارة")}</p>
                 <p className="im-muted text-sm">
-                  اسحب الصور والأشعة وملفات المسح إلى هنا دفعة واحدة، وتُفرز
-                  تلقائياً.
+                  {tr("اسحب الصور والأشعة وملفات المسح إلى هنا دفعة واحدة، وتُفرز")}
+                  {tr("تلقائياً.")}
                 </p>
               </div>
             ) : (
@@ -687,15 +688,15 @@ export function FilesTab({
                     onDelete={async () => {
                       if (
                         await confirm({
-                          title: "حذف الملف",
-                          text: `يُنقل «${f.fileName}» إلى سلة Google Drive.`,
-                          ok: "حذف",
+                          title: tr("حذف الملف"),
+                          text: tr("يُنقل «{0}» إلى سلة Google Drive.", f.fileName),
+                          ok: tr("حذف"),
                           danger: true,
                         })
                       )
                         await ops.run(
                           () => app.repo.trashFile(f.id),
-                          "تم الحذف.",
+                          tr("تم الحذف."),
                         );
                     }}
                   />
@@ -707,8 +708,8 @@ export function FilesTab({
                     </p>
                     <p className="im-muted">
                       {p.state === "failed"
-                        ? "تعذّر الرفع"
-                        : `جارٍ الرفع ${Math.round(p.progress * 100)}%`}
+                        ? tr("تعذّر الرفع")
+                        : tr("جارٍ الرفع {0}%", Math.round(p.progress * 100))}
                     </p>
                   </li>
                 ))}
@@ -763,14 +764,14 @@ function FileCard({
             {f.fileName}
           </p>
           <p className="im-muted text-[11px]">
-            {f.slot ? SLOT_NAMES[f.slot] : `${KIND_NAMES[f.kind]} · غير مصنف`} ·{" "}
+            {f.slot ? SLOT_NAMES[f.slot] : tr("{0} · غير مصنف", KIND_NAMES[f.kind])} ·{" "}
             {size(f.size)}
           </p>
         </div>
         <button
           className="im-icon-btn !h-8 !w-8"
           onClick={onDelete}
-          aria-label={`حذف ${f.fileName}`}
+          aria-label={tr("حذف {0}", f.fileName)}
         >
           <Trash2 className="h-4 w-4" />
         </button>

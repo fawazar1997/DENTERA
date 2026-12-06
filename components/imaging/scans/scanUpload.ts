@@ -6,9 +6,10 @@ import type { Jaw } from "@/lib/imaging/types";
 import type { AppContext } from "../ImagingApp";
 import type { PatientContext } from "../PatientPage";
 import { scanHandler } from "../photos/upload";
+import { tr } from "@/lib/imaging/lang";
 
 export type ScanJob = { id: string; visitId: string; name: string; step: string; error?: string };
-const STEP_NAMES: Record<string, string> = { read: "قراءة الملف", parse: "تحليل الشكل", weld: "دمج النقاط المكررة", encode: "الضغط" };
+const STEP_NAMES: Record<string, string> = { read: tr("قراءة الملف"), parse: tr("تحليل الشكل"), weld: tr("دمج النقاط المكررة"), encode: tr("الضغط") };
 export const stepName = (s: string) => STEP_NAMES[s] ?? s;
 
 let jobs: ScanJob[] = [];
@@ -43,7 +44,7 @@ export async function uploadScans(files: File[], ctx: PatientContext, app: AppCo
       await app.queue.add(items);
       set(jobs.filter((j) => j.id !== id));
     } catch (e) {
-      set(jobs.map((j) => (j.id === id ? { ...j, error: e instanceof Error && e.message === "too-big" ? "الملف أكبر من 200 ميجابايت" : "تعذّرت قراءة الملف" } : j)));
+      set(jobs.map((j) => (j.id === id ? { ...j, error: e instanceof Error && e.message === "too-big" ? tr("الملف أكبر من 200 ميجابايت") : tr("تعذّرت قراءة الملف") } : j)));
       setTimeout(() => set(jobs.filter((j) => j.id !== id)), 8000);
     }
   }

@@ -20,6 +20,7 @@
 - **النماذج الدراسية**: فور وجود مسح علوي وسفلي (مسجلين في وضع الإطباق) تُبنى تلقائياً على قواعد تقويمية ـ مغلقة وصالحة للطباعة ـ وتُنزّل STL.
 - **إنشاء منشور**: قبل وبعد أو صورة واحدة، محاذاة بالسحب، مقاسات منشور/ستوري/موقع، إطار وشعار دنتيرا، ولا يُصدَّر إلا بعد تأكيد موافقة المريض الكتابية.
 - **تقرير PDF**: معاينة الصفحات ثم التنزيل، ويُحفظ نسخة في مجلد «تقارير» للزيارة.
+- **English**: نفس الرابط بالإنجليزية على `/en/imaging/<key>` (أو زر اللغة في الشريط الجانبي). المنشورات والتقارير تخرج بلغة الواجهة، وأسماء المجلدات في Drive تبقى بالعربية.
 
 ## الخصوصية
 
@@ -41,7 +42,7 @@ Dentera Imaging is an orthodontic case record inside the Dentera site. It holds 
 **Setup:**
 1. In **Control Panel → ملف التصوير**, link a Drive folder.
 2. Add each person; their access code is shown once.
-3. Share the secret link `/imaging/<key>`.
+3. Share the secret link `/imaging/<key>` (English: `/en/imaging/<key>`, or the language button in the side rail; same key and codes).
 
 **Drive layout:**
 - Folders follow `المرضى/{file no} - {name}/{date} - {visit type}/{صور|أشعة|غير مصنف|مسح|نماذج دراسية|تحليل|تقارير}`.
@@ -50,7 +51,9 @@ Dentera Imaging is an orthodontic case record inside the Dentera site. It holds 
 
 **Development:**
 - `npm test` runs Vitest: the Drive store on an in-memory Drive, Draco round trip, study models, and the ceph geometry.
-- `npm run test:e2e` runs the Playwright smoke test against the local sample record.
+- `npm run test:e2e` runs the Playwright smoke tests (Arabic and English) against the local sample record.
+- English texts live in `lib/imaging/en.ts`, keyed by the Arabic text passed to `tr()` (`lib/imaging/lang.ts`).
+- The empty-slot drawings are `public/imaging/slots/*.svg`, made by `node scripts/imaging-slot-art.mjs`.
 - Locally, `/imaging/<key>?local=1` uses `LocalRepo` (IndexedDB) and offers «بيانات تجريبية». This mode is never available on the live site.
 
 **Postponed:**

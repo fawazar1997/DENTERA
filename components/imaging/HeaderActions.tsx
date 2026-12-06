@@ -11,6 +11,7 @@ import type { AppContext } from "./ImagingApp";
 import type { PatientContext } from "./PatientPage";
 import { pickFiles, uploadBatch } from "./photos/upload";
 import { useToast } from "./ui";
+import { tr } from "@/lib/imaging/lang";
 
 /** The patient page's top actions: «رفع صور» (photos / X-rays / scans) and, later, posts and reports. */
 export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: AppContext; extra?: React.ReactNode }) {
@@ -25,43 +26,43 @@ export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: A
   }, []);
   const go = async (accept: string, only?: "photo" | "xray") => {
     setOpen(false);
-    if (!ctx.visit) return toast("أضف زيارة أولاً.", "error");
+    if (!ctx.visit) return toast(tr("أضف زيارة أولاً."), "error");
     const files = await pickFiles(accept, true);
     if (!files.length) return;
     const sorted = await uploadBatch(files, ctx, app, only);
-    toast(`أُضيف ${sorted.length} ملف إلى قائمة الرفع.`);
+    toast(tr("أُضيف {0} ملف إلى قائمة الرفع.", sorted.length));
   };
   return (
     <>
       <span className="relative inline-flex">
         <button className="im-btn im-btn-primary !rounded-e-none" onClick={() => void go("image/*", "photo")}>
           <Upload className="h-4 w-4" />
-          رفع صور
+          {tr("رفع صور")}
         </button>
-        <button className="im-btn im-btn-primary !rounded-s-none !border-s-white/30 !px-2.5" onClick={() => setOpen((x) => !x)} aria-haspopup="menu" aria-expanded={open} aria-label="خيارات الرفع">
+        <button className="im-btn im-btn-primary !rounded-s-none !border-s-white/30 !px-2.5" onClick={() => setOpen((x) => !x)} aria-haspopup="menu" aria-expanded={open} aria-label={tr("خيارات الرفع")}>
           <ChevronDown className="h-4 w-4" />
         </button>
         {open && (
           <span role="menu" className="im-card absolute end-0 top-11 z-30 flex w-44 flex-col p-1 shadow-xl" onMouseLeave={() => setOpen(false)}>
             <button role="menuitem" className="rounded-lg px-3 py-2 text-start text-sm hover:bg-[var(--im-surface-2)]" onClick={() => void go("image/*", "photo")}>
-              صور
+              {tr("صور")}
             </button>
             <button role="menuitem" className="rounded-lg px-3 py-2 text-start text-sm hover:bg-[var(--im-surface-2)]" onClick={() => void go("image/*", "xray")}>
-              أشعة
+              {tr("أشعة")}
             </button>
             <button role="menuitem" className="rounded-lg px-3 py-2 text-start text-sm hover:bg-[var(--im-surface-2)]" onClick={() => void go(".stl,.ply,.obj")}>
-              مسح ثلاثي الأبعاد
+              {tr("مسح ثلاثي الأبعاد")}
             </button>
           </span>
         )}
       </span>
       <button className="im-btn" style={{ borderRadius: 999 }} onClick={() => setComposer({})}>
         <Sparkles className="h-4 w-4" />
-        إنشاء منشور
+        {tr("إنشاء منشور")}
       </button>
       <button className="im-btn" style={{ borderRadius: 999 }} onClick={() => setReport(true)}>
         <FileText className="h-4 w-4" />
-        تقرير PDF
+        {tr("تقرير PDF")}
       </button>
       {extra}
       {report && <ReportModal ctx={ctx} app={app} onClose={() => setReport(false)} />}

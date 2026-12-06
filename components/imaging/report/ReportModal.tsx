@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { decode } from "@/lib/imaging/client/images";
 import { RepoError } from "@/lib/imaging/client/repo";
-import { BRANCH_NAMES, SLOT_NAMES, STATUS_NAMES, VISIT_TYPE_NAMES, showDate, today, type SlotId, type StoredFile, type Visit } from "@/lib/imaging/types";
+import { BRANCH_NAMES, SLOT_NAMES, STATUS_NAMES, VISIT_TYPE_NAMES, visitLabel, showDate, today, type SlotId, type StoredFile, type Visit } from "@/lib/imaging/types";
 import type { AppContext } from "../ImagingApp";
 import type { PatientContext } from "../PatientPage";
 import { errorText, Modal, useToast } from "../ui";
 import { fullBlob } from "../photos/thumbs";
+import { isEn, tr } from "@/lib/imaging/lang";
 
 // A4 at 150 dpi; Arabic is drawn by the browser on canvas (correct shaping), then each page goes
 // into the PDF as an image.
@@ -18,6 +19,11 @@ const NAVY = "#141480";
 const BONE = "#FCF3E8";
 const LINE = "#EAE0D4";
 const FONT = "Almarai, Tahoma, sans-serif";
+// The pages read from the right in Arabic and from the left in English.
+const X = (x: number) => (isEn() ? W - x : x);
+const START = () => (isEn() ? "left" : "right") as CanvasTextAlign;
+const END = () => (isEn() ? "right" : "left") as CanvasTextAlign;
+const DIR = () => (isEn() ? "ltr" : "rtl") as CanvasDirection;
 
 type Bitmaps = Record<string, ImageBitmap>;
 
@@ -42,12 +48,12 @@ function photo(ctx: CanvasRenderingContext2D, f: StoredFile | undefined, bm: Ima
     ctx.font = `400 22px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("لا توجد صورة", x + w / 2, y + h / 2);
+    ctx.fillText(tr("لا توجد صورة"), x + w / 2, y + h / 2);
   }
   ctx.restore();
   ctx.fillStyle = "#292C87";
   ctx.font = `700 20px ${FONT}`;
-  ctx.direction = "rtl";
+  ctx.direction = DIR();
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   ctx.fillText(label, x + w / 2, y + h + 8);
@@ -63,15 +69,16 @@ function page(n: number, total: number, doctor: string, logo: HTMLImageElement |
   // Header band.
   ctx.fillStyle = NAVY;
   ctx.fillRect(0, 0, W, 150);
-  ctx.direction = "rtl";
+  ctx.direction = DIR();
   ctx.fillStyle = BONE;
   ctx.font = `800 44px ${FONT}`;
-  ctx.textAlign = "right";
+  ctx.textAlign = START();
   ctx.textBaseline = "middle";
-  ctx.fillText(title, W - 70, 75);
+  ctx.fillText(title, X(W - 70), 75);
   if (logo) {
     const lh = 70;
-    ctx.drawImage(logo, 70, 40, (logo.width / logo.height) * lh, lh);
+    const lw = (logo.width / logo.height) * lh;
+    ctx.drawImage(logo, isEn() ? W - 70 - lw : 70, 40, lw, lh);
   }
   ctx.fillStyle = "#0CB8CD";
   ctx.fillRect(0, 150, W, 6);
@@ -81,12 +88,12 @@ function page(n: number, total: number, doctor: string, logo: HTMLImageElement |
   ctx.fillStyle = "#7D7CAE";
   ctx.font = `400 20px ${FONT}`;
   ctx.textBaseline = "middle";
-  ctx.textAlign = "right";
-  ctx.fillText(`${doctor} · عيادات دنتيرا`, W - 70, H - 55);
-  ctx.textAlign = "left";
+  ctx.textAlign = START();
+  ctx.fillText(tr("{0} · عيادات دنتيرا", doctor), X(W - 70), H - 55);
+  ctx.textAlign = END();
   ctx.direction = "ltr";
-  ctx.fillText(`${n}/${total} · ${showDate(today())}`, 70, H - 55);
-  ctx.direction = "rtl";
+  ctx.fillText(`${n}/${total} · ${showDate(today())}`, X(70), H - 55);
+  ctx.direction = DIR();
   return { canvas, ctx };
 }
 
@@ -97,19 +104,19 @@ async function buildPages(pc: PatientContext, visit: Visit, bitmaps: Bitmaps, lo
   const p = pc.patient;
   const hasX = Boolean(bySlot("xr_opg") || bySlot("xr_ceph"));
   const total = hasX ? 2 : 1;
-  const title = "دنتيرا – تقرير الحالة";
+  const title = tr("دنتيرا – تقرير الحالة");
   const p1 = page(1, total, p.doctor, logo, title);
   const c = p1.ctx;
   // Patient details (two columns).
   const info: [string, string][] = [
-    ["الاسم", p.name],
-    ["رقم الملف", p.fileNo],
-    ["الطبيب", p.doctor],
-    ["الفرع", BRANCH_NAMES[p.branch]],
-    ["الحالة", STATUS_NAMES[p.status]],
-    ["الزيارة", `${visit.label} · ${VISIT_TYPE_NAMES[visit.type]} · ${showDate(visit.date)}`],
+    [tr("الاسم"), p.name],
+    [tr("رقم الملف"), p.fileNo],
+    [tr("الطبيب"), p.doctor],
+    [tr("الفرع"), BRANCH_NAMES[p.branch]],
+    [tr("الحالة"), STATUS_NAMES[p.status]],
+    [tr("الزيارة"), `${visitLabel(visit.label)} · ${VISIT_TYPE_NAMES[visit.type]} · ${showDate(visit.date)}`],
   ];
-  if (p.caseType) info.push(["نوع الحالة", p.caseType]);
+  if (p.caseType) info.push([tr("نوع الحالة"), p.caseType]);
   c.fillStyle = "#F8F1E8";
   c.beginPath();
   c.roundRect(70, 190, W - 140, 60 + Math.ceil(info.length / 2) * 46, 16);
@@ -117,23 +124,23 @@ async function buildPages(pc: PatientContext, visit: Visit, bitmaps: Bitmaps, lo
   info.forEach(([k, v], i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
-    const x = col === 0 ? W - 100 : W / 2 - 20;
+    const x = X(col === 0 ? W - 100 : W / 2 - 20);
     const y = 225 + row * 46;
-    c.textAlign = "right";
+    c.textAlign = START();
     c.textBaseline = "top";
     c.fillStyle = "#7D7CAE";
     c.font = `400 20px ${FONT}`;
     c.fillText(k, x, y);
     c.fillStyle = NAVY;
     c.font = `700 24px ${FONT}`;
-    c.fillText(v, x - 130, y - 2);
+    c.fillText(v, isEn() ? x + 150 : x - 130, y - 2);
   });
   const sec = (t: string, y: number) => {
     c.fillStyle = NAVY;
     c.font = `800 28px ${FONT}`;
-    c.textAlign = "right";
+    c.textAlign = START();
     c.textBaseline = "top";
-    c.fillText(t, W - 70, y);
+    c.fillText(t, X(W - 70), y);
   };
   const row = (slots: SlotId[], y: number, h: number) => {
     const gap = 24;
@@ -142,14 +149,14 @@ async function buildPages(pc: PatientContext, visit: Visit, bitmaps: Bitmaps, lo
     // Right to left, as read.
     slots.forEach((s, i) => {
       const f = bySlot(s);
-      photo(c, f, f ? bitmaps[f.id] : undefined, W - 70 - (i + 1) * w - i * gap, y, w, h, SLOT_NAMES[s]);
+      photo(c, f, f ? bitmaps[f.id] : undefined, isEn() ? 70 + i * (w + gap) : W - 70 - (i + 1) * w - i * gap, y, w, h, SLOT_NAMES[s]);
     });
   };
   let y = 260 + Math.ceil(info.length / 2) * 46 + 30;
-  sec("الصور الخارجية", y);
+  sec(tr("الصور الخارجية"), y);
   row(["ex_front", "ex_smile", "ex_profile"], y + 50, 330);
   y += 50 + 330 + 50;
-  sec("الصور داخل الفم", y);
+  sec(tr("الصور داخل الفم"), y);
   row(["in_right", "in_front", "in_left"], y + 50, 250);
   y += 50 + 250 + 46;
   row(["occ_upper", "occ_lower"], y, 280);
@@ -159,9 +166,9 @@ async function buildPages(pc: PatientContext, visit: Visit, bitmaps: Bitmaps, lo
     const c2 = p2.ctx;
     c2.fillStyle = NAVY;
     c2.font = `800 28px ${FONT}`;
-    c2.textAlign = "right";
+    c2.textAlign = START();
     c2.textBaseline = "top";
-    c2.fillText("الأشعة", W - 70, 200);
+    c2.fillText(tr("الأشعة"), X(W - 70), 200);
     const opg = bySlot("xr_opg");
     const ceph = bySlot("xr_ceph");
     photo(c2, opg, opg ? bitmaps[opg.id] : undefined, 70, 250, W - 140, 560, SLOT_NAMES.xr_opg);
@@ -224,7 +231,7 @@ export function ReportModal({ ctx, app, onClose }: { ctx: PatientContext; app: A
         if (i) pdf.addPage();
         pdf.addImage(c.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, 210, 297);
       });
-      const name = `تقرير-${ctx.patient.fileNo}-${visit.date}.pdf`;
+      const name = tr("تقرير-{0}-{1}.pdf", ctx.patient.fileNo, visit.date);
       const blob = pdf.output("blob");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -236,7 +243,7 @@ export function ReportModal({ ctx, app, onClose }: { ctx: PatientContext; app: A
       // Also kept in the visit's «تقارير» folder.
       const meta = { patientId: ctx.patient.id, visitId: visit.id, kind: "report" as const, name, mime: "application/pdf", size: blob.size };
       await app.queue.add([{ meta, blob }]);
-      toast("نُزّل التقرير، وجارٍ حفظه في ملف المريض.");
+      toast(tr("نُزّل التقرير، وجارٍ حفظه في ملف المريض."));
     } catch (e) {
       toast(errorText(e instanceof RepoError ? e.code : ""), "error");
     } finally {
@@ -246,27 +253,27 @@ export function ReportModal({ ctx, app, onClose }: { ctx: PatientContext; app: A
 
   return (
     <Modal
-      title="تقرير الحالة PDF"
+      title={tr("تقرير الحالة PDF")}
       wide
       onClose={onClose}
       footer={
         <>
           <button className="im-btn" onClick={onClose}>
-            إغلاق
+            {tr("إغلاق")}
           </button>
           <button className="im-btn im-btn-primary" disabled={!pages || busy} onClick={() => void download()}>
             <Download className="h-4 w-4" />
-            {busy ? "جارٍ التجهيز…" : "تنزيل PDF"}
+            {busy ? tr("جارٍ التجهيز…") : tr("تنزيل PDF")}
           </button>
         </>
       }
     >
       <label className="im-label mb-3">
-        الزيارة
+        {tr("الزيارة")}
         <select className="im-input mt-1" value={visitId} onChange={(e) => setVisitId(e.target.value)}>
           {ctx.visits.map((v) => (
             <option key={v.id} value={v.id}>
-              {v.label} · {showDate(v.date)}
+              {visitLabel(v.label)} · {showDate(v.date)}
             </option>
           ))}
         </select>
@@ -274,13 +281,13 @@ export function ReportModal({ ctx, app, onClose }: { ctx: PatientContext; app: A
       {!pages ? (
         <p className="im-muted flex items-center justify-center gap-2 py-16 text-sm">
           <Loader2 className="h-4 w-4 animate-spin" />
-          جارٍ تجهيز الصفحات…
+          {tr("جارٍ تجهيز الصفحات…")}
         </p>
       ) : (
         <div className="space-y-4">
           {pages.map((src, i) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={i} src={src} alt={`صفحة ${i + 1}`} className="mx-auto w-full max-w-2xl rounded-lg shadow" style={{ border: "1px solid var(--im-line)" }} />
+            <img key={i} src={src} alt={tr("صفحة {0}", i + 1)} className="mx-auto w-full max-w-2xl rounded-lg shadow" style={{ border: "1px solid var(--im-line)" }} />
           ))}
         </div>
       )}

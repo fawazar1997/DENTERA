@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { STATUS_NAMES, type TreatmentStatus } from "@/lib/imaging/types";
+import { tr } from "@/lib/imaging/lang";
 
 export function Modal({ title, onClose, children, wide, footer }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; footer?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
@@ -19,7 +20,7 @@ export function Modal({ title, onClose, children, wide, footer }: { title: strin
       <div ref={box} role="dialog" aria-modal="true" aria-label={title} className={`im-card flex max-h-[92vh] w-full flex-col shadow-2xl ${wide ? "sm:max-w-4xl" : "sm:max-w-lg"}`}>
         <div className="flex items-center justify-between gap-3 border-b px-5 py-3" style={{ borderColor: "var(--im-line)" }}>
           <h2 className="text-lg font-bold">{title}</h2>
-          <button className="im-icon-btn" onClick={onClose} aria-label="إغلاق">
+          <button className="im-icon-btn" onClick={onClose} aria-label={tr("إغلاق")}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -61,10 +62,10 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
             footer={
               <>
                 <button className="im-btn" onClick={() => close(false)}>
-                  إلغاء
+                  {tr("إلغاء")}
                 </button>
                 <button data-autofocus className={`im-btn ${ask.danger ? "im-btn-primary" : "im-btn-primary"}`} disabled={blocked} onClick={() => close(true)}>
-                  {ask.ok ?? "تأكيد"}
+                  {ask.ok ?? tr("تأكيد")}
                 </button>
               </>
             }
@@ -72,7 +73,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
             {ask.text && <div className="im-ink2 text-sm leading-7">{ask.text}</div>}
             {ask.typeToConfirm && (
               <label className="im-label mt-3">
-                اكتب «{ask.typeToConfirm}» للتأكيد
+                {tr("اكتب «{0}» للتأكيد", ask.typeToConfirm)}
                 <input className="im-input mt-1" dir="ltr" value={typed} onChange={(e) => setTyped(e.target.value)} />
               </label>
             )}
@@ -100,15 +101,15 @@ export function StatusChip({ status }: { status: TreatmentStatus }) {
 export function errorText(code: string): string {
   return (
     {
-      "file-no-taken": "رقم الملف مستخدم لمريض آخر.",
-      fields: "أكمل الحقول المطلوبة.",
-      conflict: "عدّل مستخدم آخر هذا الملف. أعد التحميل لرؤية آخر نسخة.",
-      offline: "لا يوجد اتصال بالإنترنت.",
-      "signed-out": "انتهت جلسة الدخول. سجّل الدخول من جديد.",
-      "no-folder": "لم يُربط مجلد Google Drive بعد (لوحة التحكم ← ملف التصوير).",
-      drive: "تعذّر الوصول إلى Google Drive. حاول بعد قليل.",
-      "not-found": "لم يُعثر عليه (ربما حُذف).",
-      confirm: "رقم الملف غير مطابق.",
+      "file-no-taken": tr("رقم الملف مستخدم لمريض آخر."),
+      fields: tr("أكمل الحقول المطلوبة."),
+      conflict: tr("عدّل مستخدم آخر هذا الملف. أعد التحميل لرؤية آخر نسخة."),
+      offline: tr("لا يوجد اتصال بالإنترنت."),
+      "signed-out": tr("انتهت جلسة الدخول. سجّل الدخول من جديد."),
+      "no-folder": tr("لم يُربط مجلد Google Drive بعد (لوحة التحكم ← ملف التصوير)."),
+      drive: tr("تعذّر الوصول إلى Google Drive. حاول بعد قليل."),
+      "not-found": tr("لم يُعثر عليه (ربما حُذف)."),
+      confirm: tr("رقم الملف غير مطابق."),
     } as Record<string, string>
-  )[code] ?? "حدث خطأ. حاول مرة أخرى.";
+  )[code] ?? tr("حدث خطأ. حاول مرة أخرى.");
 }

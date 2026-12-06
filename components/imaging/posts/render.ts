@@ -2,11 +2,12 @@
 // Drawing a post (before / after, or one photo) on a canvas, in the Dentera identity.
 
 import type { Post, StoredFile } from "@/lib/imaging/types";
+import { isEn, tr } from "@/lib/imaging/lang";
 
 export const SIZES: Record<Post["size"], { w: number; h: number; name: string }> = {
-  post: { w: 1080, h: 1080, name: "منشور 1080×1080" },
-  story: { w: 1080, h: 1920, name: "ستوري 1080×1920" },
-  web: { w: 1600, h: 900, name: "موقع 1600×900" },
+  post: { w: 1080, h: 1080, name: tr("منشور 1080×1080") },
+  story: { w: 1080, h: 1920, name: tr("ستوري 1080×1920") },
+  web: { w: 1600, h: 900, name: tr("موقع 1600×900") },
 };
 const NAVY = "#141480";
 const BONE = "#FCF3E8";
@@ -31,9 +32,11 @@ export function areas(p: Pick<Post, "mode" | "layout" | "size" | "brandFrame" | 
       { x: x0, y: y0, w: W, h: (H - gap) / 2, key: "before" },
       { x: x0, y: y0 + (H + gap) / 2, w: W, h: (H - gap) / 2, key: "after" },
     ];
+  // Read order: «قبل» on the right in Arabic, "Before" on the left in English.
+  const right = x0 + (W + gap) / 2;
   return [
-    { x: x0 + (W + gap) / 2, y: y0, w: (W - gap) / 2, h: H, key: "before" },
-    { x: x0, y: y0, w: (W - gap) / 2, h: H, key: "after" },
+    { x: isEn() ? x0 : right, y: y0, w: (W - gap) / 2, h: H, key: "before" },
+    { x: isEn() ? right : x0, y: y0, w: (W - gap) / 2, h: H, key: "after" },
   ];
 }
 
@@ -55,18 +58,20 @@ function drawPhoto(ctx: CanvasRenderingContext2D, a: Area, s: Side) {
 
 function pill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number) {
   ctx.font = `700 ${size}px Almarai, Tahoma, sans-serif`;
-  ctx.direction = "rtl";
+  ctx.direction = isEn() ? "ltr" : "rtl";
   const tw = ctx.measureText(text).width;
   const ph = size * 1.7;
   const pw = tw + size * 1.4;
+  // `x` is the start corner: the right edge in Arabic, the left edge in English.
+  const left = isEn() ? x : x - pw;
   ctx.fillStyle = NAVY;
   ctx.beginPath();
-  ctx.roundRect(x - pw, y, pw, ph, ph / 2);
+  ctx.roundRect(left, y, pw, ph, ph / 2);
   ctx.fill();
   ctx.fillStyle = "#fff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, x - pw / 2, y + ph / 2 + size * 0.05);
+  ctx.fillText(text, left + pw / 2, y + ph / 2 + size * 0.05);
 }
 
 /** Draws the whole post. `grid`: faint thirds while a photo is being lined up. */
@@ -101,7 +106,7 @@ export function drawPost(
         ctx.stroke();
       }
     }
-    if (p.mode === "beforeAfter") pill(ctx, a.key === "before" ? p.labels.before : p.labels.after, a.x + a.w - w * 0.025, a.y + w * 0.025, Math.round(w * 0.03));
+    if (p.mode === "beforeAfter") pill(ctx, a.key === "before" ? p.labels.before : p.labels.after, isEn() ? a.x + w * 0.025 : a.x + a.w - w * 0.025, a.y + w * 0.025, Math.round(w * 0.03));
   }
   // The bottom band: the Dentera logo and the doctor's line.
   const last = list.reduce((m, a) => Math.max(m, a.y + a.h), 0);
@@ -115,15 +120,15 @@ export function drawPost(
     if (logo && p.brandFrame) {
       const lh = band * 0.5;
       const lw = (logo.width / logo.height) * lh;
-      ctx.drawImage(logo, w * 0.04, last + (band - lh) / 2, lw, lh);
+      ctx.drawImage(logo, isEn() ? w * 0.96 - lw : w * 0.04, last + (band - lh) / 2, lw, lh);
     }
     if (p.doctorLine) {
       ctx.font = `700 ${Math.round(band * 0.28)}px Almarai, Tahoma, sans-serif`;
-      ctx.direction = "rtl";
-      ctx.textAlign = "right";
+      ctx.direction = isEn() ? "ltr" : "rtl";
+      ctx.textAlign = isEn() ? "left" : "right";
       ctx.textBaseline = "middle";
       ctx.fillStyle = textColor;
-      ctx.fillText(p.doctorLine, w * 0.96, last + band / 2);
+      ctx.fillText(p.doctorLine, isEn() ? w * 0.04 : w * 0.96, last + band / 2);
     }
     if (p.brandFrame) {
       ctx.fillStyle = TEAL;

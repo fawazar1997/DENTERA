@@ -14,6 +14,7 @@ import {
   ChevronRight,
   CloudOff,
   CloudUpload,
+  Languages,
   LogOut,
   Users,
 } from "lucide-react";
@@ -34,6 +35,7 @@ import { DialogsProvider, errorText, useToast } from "./ui";
 import { PatientsPage } from "./PatientsPage";
 import { PatientForm } from "./PatientForm";
 import { PatientPage, type PatientContext, type VisitTab } from "./PatientPage";
+import { isEn, tr } from "@/lib/imaging/lang";
 
 export type AppContext = {
   repo: Repo;
@@ -248,40 +250,54 @@ function Shell({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/brand/dentera-mark.svg"
-              alt="دنتيرا"
+              alt={tr("دنتيرا")}
               className="h-7 w-auto"
             />
             {wide && (
-              <span className="text-sm font-extrabold">ملف التصوير</span>
+              <span className="text-sm font-extrabold">{tr("ملف التصوير")}</span>
             )}
           </span>
           <button
             className="im-icon-btn !h-8 !w-8"
             onClick={() => (setWide(!wide), remember("im-rail", !wide))}
-            aria-label={wide ? "تصغير القائمة" : "توسيع القائمة"}
+            aria-label={wide ? tr("تصغير القائمة") : tr("توسيع القائمة")}
           >
             {wide ? (
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4 ltr:-scale-x-100" />
             ) : (
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4 ltr:-scale-x-100" />
             )}
           </button>
         </div>
         {wide && (
-          <p className="im-muted mt-4 px-4 text-[11px] font-bold">القائمة</p>
+          <p className="im-muted mt-4 px-4 text-[11px] font-bold">{tr("القائمة")}</p>
         )}
         <nav className="mt-2 flex flex-col gap-1 px-2">
           <button
             className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold ${!route.p ? "bg-[var(--im-surface-2)]" : "im-ink2 hover:bg-[var(--im-surface-2)]"}`}
             onClick={() => navigate({ p: undefined })}
             aria-current={!route.p ? "page" : undefined}
-            title="المرضى"
+            title={tr("المرضى")}
           >
             <Users className="h-5 w-5 flex-shrink-0" />
-            {wide && "المرضى"}
+            {wide && tr("المرضى")}
           </button>
         </nav>
         <div className="mt-auto flex flex-col gap-2 px-2">
+          <a
+            className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold hover:bg-[var(--im-surface-2)] ${wide ? "" : "justify-center"}`}
+            href={(() => {
+              if (typeof window === "undefined") return "#";
+              const path = window.location.pathname;
+              const next = isEn() ? path.replace(/^\/en(?=\/)/, "") : `/en${path}`;
+              return `${next}${window.location.search}`;
+            })()}
+            title={isEn() ? "العربية" : "English"}
+            lang={isEn() ? "ar" : "en"}
+          >
+            <Languages className="h-4 w-4 flex-shrink-0" />
+            {wide ? (isEn() ? "العربية" : "English") : <span className="sr-only">{isEn() ? "العربية" : "English"}</span>}
+          </a>
           <SyncChip
             online={online}
             q={q}
@@ -310,15 +326,15 @@ function Shell({
                     {me.name}
                   </span>
                   <span className="im-muted block truncate text-[11px]">
-                    {me.role === "doctor" ? "طبيب" : "مساعد"}
+                    {me.role === "doctor" ? tr("طبيب") : tr("مساعد")}
                   </span>
                 </span>
               )}
               <button
                 className="im-icon-btn !h-8 !w-8"
                 onClick={() => void signOut()}
-                aria-label="تسجيل الخروج"
-                title="تسجيل الخروج"
+                aria-label={tr("تسجيل الخروج")}
+                title={tr("تسجيل الخروج")}
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -419,7 +435,7 @@ function SyncChip({
   const [Icon, text, color, bg, click] = !online
     ? [
         CloudOff,
-        `غير متصل${q.waiting ? ` · بانتظار الرفع (${q.waiting})` : ""}`,
+        tr("غير متصل{0}", q.waiting ? ` · ${tr("بانتظار الرفع ({0})", q.waiting)}` : ""),
         "var(--im-warn)",
         "var(--im-warn-soft)",
         undefined,
@@ -427,7 +443,7 @@ function SyncChip({
     : q.failed
       ? [
           AlertTriangle,
-          `تعذّر رفع ${q.failed} · إعادة`,
+          tr("تعذّر رفع {0} · إعادة", q.failed),
           "var(--im-bad)",
           "var(--im-bad-soft)",
           onRetry,
@@ -435,14 +451,14 @@ function SyncChip({
       : q.waiting
         ? [
             CloudUpload,
-            `بانتظار الرفع (${q.waiting})${q.sending ? ` · ${Math.round(q.sending.progress * 100)}%` : ""}`,
+            tr("بانتظار الرفع ({0}){1}", q.waiting, q.sending ? ` · ${Math.round(q.sending.progress * 100)}%` : ""),
             "var(--im-ink-2)",
             "var(--im-brand-soft)",
             undefined,
           ]
         : [
             CheckCircle2,
-            local ? "محلي (تجريبي)" : "متزامن مع Google Drive",
+            local ? tr("محلي (تجريبي)") : tr("متزامن مع Google Drive"),
             "var(--im-good)",
             "var(--im-good-soft)",
             undefined,

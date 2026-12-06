@@ -28,13 +28,14 @@ import {
 import type { Repo } from "@/lib/imaging/client/repo";
 import { RepoError } from "@/lib/imaging/client/repo";
 import { errorText, Modal, useToast } from "./ui";
+import { tr } from "@/lib/imaging/lang";
 
 type Sort = "updated" | "name" | "fileNo" | "since";
 const SORTS: Record<Sort, string> = {
-  updated: "آخر تحديث",
-  since: "تاريخ الحالة",
-  name: "الاسم",
-  fileNo: "رقم الملف",
+  updated: tr("آخر تحديث"),
+  since: tr("تاريخ الحالة"),
+  name: tr("الاسم"),
+  fileNo: tr("رقم الملف"),
 };
 
 export function Switch({
@@ -119,7 +120,7 @@ export function PatientsPage({
       .filter(
         (p) =>
           !q ||
-          [p.name, p.fileNo, p.doctor, p.caseType ?? ""].some((x) =>
+          [p.name, p.fileNo, p.doctor, p.caseType ?? "", tr(p.caseType ?? "")].some((x) =>
             x.toLowerCase().includes(q),
           ),
       );
@@ -147,21 +148,21 @@ export function PatientsPage({
   return (
     <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">المرضى</h1>
+        <h1 className="text-2xl font-extrabold">{tr("المرضى")}</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <Switch on={hide} onChange={onHide} label="إخفاء التفاصيل" />
+          <Switch on={hide} onChange={onHide} label={tr("إخفاء التفاصيل")} />
           {repo.kind === "local" && queue && (
             <button
               className="im-btn"
               style={{ borderRadius: 999 }}
               onClick={() =>
-                void createSampleData(repo, queue, (st: string) => toast(`بيانات تجريبية: ${st}…`))
+                void createSampleData(repo, queue, (st: string) => toast(tr("بيانات تجريبية: {0}…", st)))
                   .then(onImported)
-                  .catch(() => toast("تعذّر إنشاء البيانات التجريبية.", "error"))
+                  .catch(() => toast(tr("تعذّر إنشاء البيانات التجريبية."), "error"))
               }
             >
               <FlaskConical className="h-4 w-4" />
-              بيانات تجريبية
+              {tr("بيانات تجريبية")}
             </button>
           )}
           <button
@@ -170,11 +171,11 @@ export function PatientsPage({
             onClick={() => setImporting(true)}
           >
             <FileUp className="h-4 w-4" />
-            استيراد
+            {tr("استيراد")}
           </button>
           <button className="im-btn im-btn-primary" onClick={onNew}>
             <Plus className="h-4 w-4" />
-            مريض جديد
+            {tr("مريض جديد")}
           </button>
         </div>
       </div>
@@ -185,8 +186,8 @@ export function PatientsPage({
       >
         {(
           [
-            ["treatment", "علاج"],
-            ["consult", "استشارات"],
+            ["treatment", tr("علاج")],
+            ["consult", tr("استشارات")],
           ] as const
         ).map(([id, name]) => (
           <button
@@ -208,13 +209,13 @@ export function PatientsPage({
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap gap-2">
             <label className="relative min-w-[12rem] flex-1">
-              <span className="sr-only">بحث</span>
+              <span className="sr-only">{tr("بحث")}</span>
               <Search className="im-muted pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2" />
               <input
                 className="im-input !rounded-full !ps-10"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="ابحث بالاسم أو رقم الملف أو نوع الحالة"
+                placeholder={tr("ابحث بالاسم أو رقم الملف أو نوع الحالة")}
               />
             </label>
             {tab === "treatment" && (
@@ -226,7 +227,7 @@ export function PatientsPage({
                   aria-haspopup="menu"
                 >
                   <Filter className="h-4 w-4" />
-                  {status ? STATUS_NAMES[status] : "الحالة"}
+                  {status ? STATUS_NAMES[status] : tr("الحالة")}
                 </button>
                 {menu === "status" && (
                   <span
@@ -240,7 +241,7 @@ export function PatientsPage({
                         className="rounded-lg px-3 py-2 text-start text-sm hover:bg-[var(--im-surface-2)]"
                         onClick={() => (setStatus(s), setMenu(null))}
                       >
-                        {s ? STATUS_NAMES[s] : "الكل"}
+                        {s ? STATUS_NAMES[s] : tr("الكل")}
                       </button>
                     ))}
                   </span>
@@ -251,9 +252,9 @@ export function PatientsPage({
               className="im-input !w-auto !rounded-full text-sm"
               value={branch}
               onChange={(e) => setBranch(e.target.value as Branch | "")}
-              aria-label="الفرع"
+              aria-label={tr("الفرع")}
             >
-              <option value="">كل الفروع</option>
+              <option value="">{tr("كل الفروع")}</option>
               {(Object.keys(BRANCH_NAMES) as Branch[]).map((b) => (
                 <option key={b} value={b}>
                   {BRANCH_NAMES[b]}
@@ -292,7 +293,7 @@ export function PatientsPage({
 
           {loading ? (
             <p className="im-card im-muted p-8 text-center text-sm">
-              جارٍ التحميل…
+              {tr("جارٍ التحميل…")}
             </p>
           ) : shown.length === 0 ? (
             <div className="im-card flex flex-col items-center gap-2 px-6 py-10 text-center">
@@ -305,17 +306,17 @@ export function PatientsPage({
               />
               <p className="font-bold">
                 {base.length
-                  ? "لا نتائج لهذا البحث"
+                  ? tr("لا نتائج لهذا البحث")
                   : tab === "treatment"
-                    ? "لا يوجد مرضى في العلاج"
-                    : "لا توجد استشارات"}
+                    ? tr("لا يوجد مرضى في العلاج")
+                    : tr("لا توجد استشارات")}
               </p>
               <p className="im-muted text-sm">
                 {base.length
-                  ? "غيّر البحث أو التصفية."
+                  ? tr("غيّر البحث أو التصفية.")
                   : tab === "treatment"
-                    ? "كل المرضى حتى الآن في مرحلة الاستشارة، وينتقلون إلى هنا مع أول زيارة سجلات (قبل العلاج)."
-                    : "أضف مريضاً جديداً أو استورد قائمة من النظام."}
+                    ? tr("كل المرضى حتى الآن في مرحلة الاستشارة، وينتقلون إلى هنا مع أول زيارة سجلات (قبل العلاج).")
+                    : tr("أضف مريضاً جديداً أو استورد قائمة من النظام.")}
               </p>
             </div>
           ) : (
@@ -346,7 +347,7 @@ export function PatientsPage({
                           {p.fileNo}
                         </span>
                         {p.gender && (
-                          <span>{p.gender === "m" ? "ذكر" : "أنثى"}</span>
+                          <span>{p.gender === "m" ? tr("ذكر") : tr("أنثى")}</span>
                         )}
                         <span>{p.doctor}</span>
                       </span>
@@ -370,12 +371,12 @@ export function PatientsPage({
                       {p.caseType ? (
                         <>
                           <Tag className="h-3 w-3" />
-                          {p.caseType}
+                          {tr(p.caseType)}
                         </>
                       ) : (
                         <>
                           <Plus className="h-3 w-3" />
-                          إضافة نوع
+                          {tr("إضافة نوع")}
                         </>
                       )}
                     </button>
@@ -391,7 +392,7 @@ export function PatientsPage({
                             className="rounded-lg px-3 py-2 text-start text-sm hover:bg-[var(--im-surface-2)]"
                             onClick={() => void setTag(p, t)}
                           >
-                            {t}
+                            {tr(t)}
                           </button>
                         ))}
                         {p.caseType && (
@@ -401,7 +402,7 @@ export function PatientsPage({
                             style={{ color: "var(--im-bad)" }}
                             onClick={() => void setTag(p, undefined)}
                           >
-                            إزالة النوع
+                            {tr("إزالة النوع")}
                           </button>
                         )}
                       </span>
@@ -410,9 +411,9 @@ export function PatientsPage({
                   <button
                     className="im-icon-btn"
                     onClick={() => onOpen(p.id)}
-                    aria-label={`فتح ${p.name}`}
+                    aria-label={tr("فتح {0}", p.name)}
                   >
-                    <ChevronLeft className="h-5 w-5" />
+                    <ChevronLeft className="h-5 w-5 ltr:-scale-x-100" />
                   </button>
                 </li>
               ))}
@@ -422,14 +423,14 @@ export function PatientsPage({
 
         <aside className="im-card h-fit p-3">
           <p className="mb-2 text-center text-sm font-bold">
-            تصفية حسب نوع الحالة
+            {tr("تصفية حسب نوع الحالة")}
           </p>
           {[
             {
               t: "",
-              name: tab === "treatment" ? "كل المرضى" : "كل الاستشارات",
+              name: tab === "treatment" ? tr("كل المرضى") : tr("كل الاستشارات"),
             },
-            ...caseTypes.map((t) => ({ t, name: t })),
+            ...caseTypes.map((t) => ({ t, name: tr(t) })),
           ].map(({ t, name }) => (
             <button
               key={t || "all"}
@@ -448,7 +449,7 @@ export function PatientsPage({
             onClick={() => setAddingType(true)}
           >
             <Plus className="h-4 w-4" />
-            إضافة نوع حالة
+            {tr("إضافة نوع حالة")}
           </button>
         </aside>
       </div>
@@ -488,31 +489,31 @@ function CaseTypeForm({
   const [name, setName] = useState("");
   return (
     <Modal
-      title="إضافة نوع حالة"
+      title={tr("إضافة نوع حالة")}
       onClose={onClose}
       footer={
         <>
           <button className="im-btn" onClick={onClose}>
-            إلغاء
+            {tr("إلغاء")}
           </button>
           <button
             className="im-btn im-btn-primary"
             disabled={!name.trim()}
             onClick={() => void onSave(name)}
           >
-            إضافة
+            {tr("إضافة")}
           </button>
         </>
       }
     >
       <label className="im-label">
-        اسم النوع
+        {tr("اسم النوع")}
         <input
           className="im-input mt-1"
           maxLength={60}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="مثل: الصنف الثاني — هيكلي"
+          placeholder={tr("مثل: الصنف الثاني — هيكلي")}
         />
       </label>
     </Modal>
@@ -559,7 +560,7 @@ function ImportPatients({
           r.some((c) => COLS.name.includes(norm(c))),
       );
       if (at < 0)
-        return setError("لم أجد عمودي «رقم الملف» و«الاسم» في الملف.");
+        return setError(tr("لم أجد عمودي «رقم الملف» و«الاسم» في الملف."));
       const head = table[at].map(norm);
       const col = (k: keyof typeof COLS) =>
         head.findIndex((h) => COLS[k].includes(h));
@@ -601,7 +602,7 @@ function ImportPatients({
       }
       setRows(list);
     } catch {
-      setError("تعذّرت قراءة الملف. استخدم Excel ‎(.xlsx)‎ أو CSV.");
+      setError(tr("تعذّرت قراءة الملف. استخدم Excel ‎(.xlsx)‎ أو CSV."));
     }
   };
   const run = async () => {
@@ -622,14 +623,14 @@ function ImportPatients({
   };
   return (
     <Modal
-      title="استيراد المرضى"
+      title={tr("استيراد المرضى")}
       onClose={onClose}
       footer={
         <>
           <button className="im-btn" onClick={onClose}>
             {progress && progress.done + progress.failed === rows?.length
-              ? "إغلاق"
-              : "إلغاء"}
+              ? tr("إغلاق")
+              : tr("إلغاء")}
           </button>
           {rows && !progress && (
             <button
@@ -637,16 +638,16 @@ function ImportPatients({
               disabled={!rows.length}
               onClick={() => void run()}
             >
-              استيراد {rows.length} مريض
+              {tr("استيراد {0} مريض", rows.length)}
             </button>
           )}
         </>
       }
     >
       <p className="im-ink2 text-sm leading-7">
-        ملف Excel أو CSV (مثل تقرير المرضى من النظام) فيه على الأقل عمودا «رقم
-        الملف» و«الاسم»، واختيارياً «الطبيب» و«الفرع» و«الجنس». أرقام الملفات
-        الموجودة تُتجاوز، والجدد يدخلون كاستشارات.
+        {tr("ملف Excel أو CSV (مثل تقرير المرضى من النظام) فيه على الأقل عمودا «رقم")}
+        {tr("الملف» و«الاسم»، واختيارياً «الطبيب» و«الفرع» و«الجنس». أرقام الملفات")}
+        {tr("الموجودة تُتجاوز، والجدد يدخلون كاستشارات.")}
       </p>
       <input
         type="file"
@@ -665,14 +666,14 @@ function ImportPatients({
       {rows && !progress && (
         <p className="mt-2 text-sm">
           {rows.length
-            ? `${rows.length} مريض جديد جاهز للاستيراد.`
-            : "لا يوجد مرضى جدد في الملف."}
+            ? tr("{0} مريض جديد جاهز للاستيراد.", rows.length)
+            : tr("لا يوجد مرضى جدد في الملف.")}
         </p>
       )}
       {progress && (
         <p className="mt-2 text-sm font-semibold">
-          تم {progress.done} من {rows?.length}
-          {progress.failed ? ` · تعذّر ${progress.failed}` : ""}
+          {tr("تم {0} من {1}", progress.done, rows?.length)}
+          {progress.failed ? tr(" · تعذّر {0}", progress.failed) : ""}
         </p>
       )}
     </Modal>
