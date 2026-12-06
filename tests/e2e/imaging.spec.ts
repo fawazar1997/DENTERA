@@ -70,7 +70,7 @@ test("imaging in English", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.locator('label:has-text("File number") input').fill(String(Date.now()).slice(-7));
   await dialog.locator('label:has-text("Name") input').fill("Test patient");
-  await dialog.locator('label:has-text("Doctor") select').selectOption({ label: "د. تجربة" });
+  await dialog.locator('label:has-text("Doctor") select').selectOption({ label: "Dr. Tajriba" });
   await dialog.getByRole("button", { name: "Save" }).click();
 
   await page.locator("main").getByRole("button", { name: "New visit" }).first().click();
