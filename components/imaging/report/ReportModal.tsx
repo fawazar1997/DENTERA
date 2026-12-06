@@ -107,34 +107,53 @@ async function buildPages(pc: PatientContext, visit: Visit, bitmaps: Bitmaps, lo
   const title = tr("دنتيرا – تقرير الحالة");
   const p1 = page(1, total, p.doctor, logo, title);
   const c = p1.ctx;
-  // Patient details (two columns).
+  // Patient details: two columns, then the visit on a full-width row. Every value is kept inside its
+  // box (the font shrinks, then the text is cut with «…»), in either language.
   const info: [string, string][] = [
     [tr("الاسم"), p.name],
     [tr("رقم الملف"), p.fileNo],
     [tr("الطبيب"), p.doctor],
     [tr("الفرع"), BRANCH_NAMES[p.branch]],
     [tr("الحالة"), STATUS_NAMES[p.status]],
-    [tr("الزيارة"), `${visitLabel(visit.label)} · ${VISIT_TYPE_NAMES[visit.type]} · ${showDate(visit.date)}`],
   ];
-  if (p.caseType) info.push([tr("نوع الحالة"), p.caseType]);
+  if (p.caseType) info.push([tr("نوع الحالة"), tr(p.caseType)]);
+  const visitLine = `${visitLabel(visit.label)} · ${VISIT_TYPE_NAMES[visit.type]} · ${showDate(visit.date)}`;
+  const rows = Math.ceil(info.length / 2) + 1;
+  const boxL = 70, boxR = W - 70, keyW = 150, pad = 30, colGap = 30;
   c.fillStyle = "#F8F1E8";
   c.beginPath();
-  c.roundRect(70, 190, W - 140, 60 + Math.ceil(info.length / 2) * 46, 16);
+  c.roundRect(boxL, 190, boxR - boxL, 60 + rows * 46, 16);
   c.fill();
-  info.forEach(([k, v], i) => {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const x = X(col === 0 ? W - 100 : W / 2 - 20);
+  /** Draws a value from `start` (the reading side) within `max` pixels. */
+  const fit = (v: string, start: number, y: number, max: number) => {
+    let size = 24;
+    c.font = `700 ${size}px ${FONT}`;
+    while (size > 16 && c.measureText(v).width > max) c.font = `700 ${--size}px ${FONT}`;
+    let t = v;
+    if (c.measureText(t).width > max) {
+      while (t.length > 1 && c.measureText(t + "…").width > max) t = t.slice(0, -1);
+      t = t.trimEnd() + "…";
+    }
+    c.fillText(t, start, y - 2 + (24 - size) / 2);
+  };
+  const half = (boxR - boxL - 2 * pad - colGap) / 2;
+  const item = (k: string, v: string, col: number, row: number, span = false) => {
+    // Columns from the reading side: in English the first column is on the left.
+    const colStart = col === 0 ? boxL + pad : boxL + pad + half + colGap;
+    const keyX = isEn() ? colStart : W - colStart;
+    const valueStart = isEn() ? colStart + keyW : W - colStart - keyW;
+    const max = (span ? boxR - boxL - 2 * pad : half) - keyW;
     const y = 225 + row * 46;
     c.textAlign = START();
     c.textBaseline = "top";
     c.fillStyle = "#7D7CAE";
     c.font = `400 20px ${FONT}`;
-    c.fillText(k, x, y);
+    c.fillText(k, keyX, y);
     c.fillStyle = NAVY;
-    c.font = `700 24px ${FONT}`;
-    c.fillText(v, isEn() ? x + 150 : x - 130, y - 2);
-  });
+    fit(v, valueStart, y, max);
+  };
+  info.forEach(([k, v], i) => item(k, v, i % 2, Math.floor(i / 2)));
+  item(tr("الزيارة"), visitLine, 0, rows - 1, true);
   const sec = (t: string, y: number) => {
     c.fillStyle = NAVY;
     c.font = `800 28px ${FONT}`;
@@ -152,7 +171,7 @@ async function buildPages(pc: PatientContext, visit: Visit, bitmaps: Bitmaps, lo
       photo(c, f, f ? bitmaps[f.id] : undefined, isEn() ? 70 + i * (w + gap) : W - 70 - (i + 1) * w - i * gap, y, w, h, SLOT_NAMES[s]);
     });
   };
-  let y = 260 + Math.ceil(info.length / 2) * 46 + 30;
+  let y = 260 + rows * 46 + 30;
   sec(tr("الصور الخارجية"), y);
   row(["ex_front", "ex_smile", "ex_profile"], y + 50, 330);
   y += 50 + 330 + 50;
