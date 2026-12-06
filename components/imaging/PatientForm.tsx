@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { BRANCH_NAMES, STATUS_NAMES, today, type Branch, type Patient, type TreatmentStatus } from "@/lib/imaging/types";
+import { BRANCH_NAMES, doctorKey, STATUS_NAMES, today, type Branch, type Patient, type TreatmentStatus } from "@/lib/imaging/types";
+import type { DoctorRef } from "@/lib/imaging/client/repo";
 import { Modal } from "./ui";
 import { tr } from "@/lib/imaging/lang";
 
@@ -14,13 +15,19 @@ export function PatientForm({
   onSave,
 }: {
   patient?: Patient;
-  doctors: string[];
+  doctors: DoctorRef[];
   caseTypes?: string[];
   onClose: () => void;
   onSave: (p: Patient) => Promise<string | null>;
 }) {
-  const [p, setP] = useState<Patient>(
-    patient ?? {
+  // The doctor: from the people in the control panel; a patient saved before that is matched by name.
+  const matchDoctor = (x: Patient): Patient => {
+    if (x.doctorId && doctors.some((d) => d.id === x.doctorId)) return x;
+    const d = doctors.find((d) => doctorKey(d.name) === doctorKey(x.doctor)) ?? (doctors.length === 1 ? doctors[0] : undefined);
+    return d ? { ...x, doctorId: d.id, doctor: d.name } : x;
+  };
+  const [p, setP] = useState<Patient>(() =>
+    matchDoctor(patient ?? {
       id: crypto.randomUUID(),
       fileNo: "",
       name: "",
@@ -30,7 +37,7 @@ export function PatientForm({
       statusSince: today(),
       createdAt: "",
       updatedAt: "",
-    }
+    })
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,12 +92,28 @@ export function PatientForm({
         </label>
         <label className="im-label">
           {tr("الطبيب *")}
-          <input className="im-input mt-1" list="im-doctors" required value={p.doctor} onChange={(e) => set("doctor", e.target.value)} />
-          <datalist id="im-doctors">
+          <select
+            className="im-input mt-1"
+            required
+            value={p.doctorId ?? (p.doctor ? "keep" : "")}
+            disabled={doctors.length === 1 && Boolean(p.doctorId)}
+            onChange={(e) => {
+              const d = doctors.find((d) => d.id === e.target.value);
+              if (d) setP((x) => ({ ...x, doctorId: d.id, doctor: d.name }));
+            }}
+          >
+            {!p.doctorId && (
+              <option value={p.doctor ? "keep" : ""} disabled={!p.doctor}>
+                {p.doctor || tr("اختر الطبيب")}
+              </option>
+            )}
             {doctors.map((d) => (
-              <option key={d} value={d} />
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
             ))}
-          </datalist>
+          </select>
+          {doctors.length === 0 && <span className="im-muted mt-1 block text-xs">{tr("لا يوجد أطباء بعد. يضيفهم المدير من لوحة التحكم ← ملف التصوير.")}</span>}
         </label>
         <label className="im-label">
           {tr("الفرع")}

@@ -29,7 +29,10 @@ export interface Patient {
   name: string;
   gender?: "m" | "f";
   birthDate?: string;
+  /** The doctor's name as shown. */
   doctor: string;
+  /** The doctor's user id (Control Panel → ملف التصوير); who may see the patient follows it. */
+  doctorId?: string;
   branch: Branch;
   status: TreatmentStatus;
   /** YYYY-MM-DD the current status started. */
@@ -203,3 +206,11 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0] ?? "")
     .join(" ");
+
+/** A doctor's name compared loosely: «د. سارة أحمد» and «سارة  أحمد» are the same doctor. */
+export const doctorKey = (name: string) =>
+  name
+    .replace(/^\s*(د\.?|دكتور|دكتورة|dr\.?)\s*/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();

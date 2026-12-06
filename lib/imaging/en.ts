@@ -341,4 +341,9 @@ export const EN: Record<string, string> = {
   "تسجيل الدخول": "Sign in",
   "أدخل رمز الدخول الخاص بك للمتابعة.": "Enter your access code to continue.",
   "اتصال آمن، والجلسة خاصة بهذا الجهاز.": "Secure connection; the session stays on this device.",
+  "مدير": "Manager",
+  "اختر الطبيب": "Choose the doctor",
+  "لا يوجد أطباء بعد. يضيفهم المدير من لوحة التحكم ← ملف التصوير.": "No doctors yet. They're added in Control panel → Imaging.",
+  "اختر الطبيب من القائمة.": "Choose the doctor from the list.",
+  "كل الأطباء": "All doctors",
 };

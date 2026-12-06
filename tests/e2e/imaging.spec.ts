@@ -15,7 +15,7 @@ test("imaging main flow", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.locator('label:has-text("رقم الملف") input').fill(fileNo);
   await dialog.locator('label:has-text("الاسم") input').fill("مريض اختبار");
-  await dialog.locator('label:has-text("الطبيب") input').fill("د. اختبار");
+  await dialog.locator('label:has-text("الطبيب") select').selectOption({ label: "د. اختبار" });
   await dialog.getByRole("button", { name: "حفظ" }).click();
 
   await page.locator("main").getByRole("button", { name: "زيارة جديدة" }).first().click();
@@ -70,7 +70,7 @@ test("imaging in English", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.locator('label:has-text("File number") input').fill(String(Date.now()).slice(-7));
   await dialog.locator('label:has-text("Name") input').fill("Test patient");
-  await dialog.locator('label:has-text("Doctor") input').fill("Dr. Test");
+  await dialog.locator('label:has-text("Doctor") select').selectOption({ label: "د. تجربة" });
   await dialog.getByRole("button", { name: "Save" }).click();
 
   await page.locator("main").getByRole("button", { name: "New visit" }).first().click();

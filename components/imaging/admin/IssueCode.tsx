@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { KeyRound } from "lucide-react";
 import { issueImagingCodeAction, type CodeResult } from "@/lib/imaging/adminActions";
@@ -16,9 +17,10 @@ function Submit({ label }: { label: string }) {
 }
 
 /** Adds a person (or resets someone's code) and shows the new code once. */
-export function IssueCode({ locale, id, compact }: { locale: string; id?: string; compact?: boolean }) {
+export function IssueCode({ locale, id, compact, doctors = [] }: { locale: string; id?: string; compact?: boolean; doctors?: { id: string; name: string }[] }) {
   const [state, action] = useFormState<CodeResult, FormData>(issueImagingCodeAction, {});
   const L = (ar: string, en: string) => (locale === "en" ? en : ar);
+  const [role, setRole] = useState("doctor");
   return (
     <div className="space-y-3">
       <form action={action} className={compact ? "" : "grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end"}>
@@ -33,11 +35,24 @@ export function IssueCode({ locale, id, compact }: { locale: string; id?: string
             </label>
             <label className="text-xs font-semibold text-ink-600">
               {L("الدور", "Role")}
-              <select name="role" className="input mt-1">
+              <select name="role" className="input mt-1" value={role} onChange={(e) => setRole(e.target.value)}>
                 <option value="doctor">{L("طبيب", "Doctor")}</option>
                 <option value="assistant">{L("مساعد", "Assistant")}</option>
+                <option value="manager">{L("مدير", "Manager")}</option>
               </select>
             </label>
+            {role === "assistant" && (
+              <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-700 sm:order-last sm:col-span-3">
+                <legend className="mb-1 text-xs font-semibold text-ink-600">{L("الأطباء الذين يعمل معهم", "Doctors they work with")}</legend>
+                {doctors.length === 0 && <span className="text-xs text-ink-500">{L("أضف طبيباً أولاً.", "Add a doctor first.")}</span>}
+                {doctors.map((d) => (
+                  <label key={d.id} className="flex items-center gap-1.5">
+                    <input type="checkbox" name="doctorIds" value={d.id} />
+                    {d.name}
+                  </label>
+                ))}
+              </fieldset>
+            )}
           </>
         )}
         {compact ? (

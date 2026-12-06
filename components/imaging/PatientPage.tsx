@@ -22,7 +22,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import type { Repo } from "@/lib/imaging/client/repo";
+import type { DoctorRef, Repo } from "@/lib/imaging/client/repo";
 import { RepoError } from "@/lib/imaging/client/repo";
 import {
   BRANCH_NAMES,
@@ -111,7 +111,7 @@ export function PatientPage({
   tab: VisitTab;
   hide: boolean;
   onHide: (v: boolean) => void;
-  doctors: string[];
+  doctors: DoctorRef[];
   caseTypes: string[];
   onBack: () => void;
   onNavigate: (to: { v?: string; t?: VisitTab }) => void;

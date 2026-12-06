@@ -110,6 +110,7 @@ export function errorText(code: string): string {
       drive: tr("تعذّر الوصول إلى Google Drive. حاول بعد قليل."),
       "not-found": tr("لم يُعثر عليه (ربما حُذف)."),
       confirm: tr("رقم الملف غير مطابق."),
+      doctor: tr("اختر الطبيب من القائمة."),
     } as Record<string, string>
   )[code] ?? tr("حدث خطأ. حاول مرة أخرى.");
 }

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { DriveError } from "@/lib/googleDrive";
+import { doctorsFor, scopeFor } from "@/lib/imaging/access";
 import { imagingGuard } from "@/lib/imaging/guard";
 import { ConflictError, ImagingStore, InputError } from "@/lib/imaging/driveStore";
 
@@ -13,13 +14,18 @@ export async function POST(req: NextRequest, { params }: { params: { key: string
   const g = await imagingGuard(params.key);
   if (g instanceof NextResponse) return g;
   const { op, args = {} } = (await req.json().catch(() => ({}))) as Body;
-  const store = new ImagingStore(g.settings, g.user.name);
+  const doctors = doctorsFor(g.settings, g.user);
+  const store = new ImagingStore(g.settings, g.user.name, scopeFor(g.settings, g.user), doctors);
   const a = args as never as Record<string, never>;
   try {
+    // Everything about one patient is checked against whose patients this person may see.
+    const any = args as { patientId?: unknown; visit?: { patientId?: unknown }; ceph?: { patientId?: unknown }; post?: { patientId?: unknown }; file?: { patientId?: unknown } };
+    const patientId = any.patientId ?? any.visit?.patientId ?? any.ceph?.patientId ?? any.post?.patientId ?? any.file?.patientId;
+    if (patientId !== undefined) await store.assertPatient(String(patientId));
     const result = await (async () => {
       switch (op) {
         case "me":
-          return { name: g.user.name, role: g.user.role, folder: g.settings.rootFolderName ?? "", ready: Boolean(g.settings.rootFolderId), keepOriginalScans: Boolean(g.settings.keepOriginalScans) };
+          return { name: g.user.name, role: g.user.role, doctors, folder: g.settings.rootFolderName ?? "", ready: Boolean(g.settings.rootFolderId), keepOriginalScans: Boolean(g.settings.keepOriginalScans) };
         case "caseTypes":
           return store.caseTypes();
         case "saveCaseTypes":

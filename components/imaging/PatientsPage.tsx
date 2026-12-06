@@ -17,6 +17,7 @@ import {
 import { readSpreadsheet } from "@/lib/spreadsheet";
 import {
   BRANCH_NAMES,
+  doctorKey,
   inTreatment,
   initials,
   showDate,
@@ -25,7 +26,7 @@ import {
   type Patient,
   type TreatmentStatus,
 } from "@/lib/imaging/types";
-import type { Repo } from "@/lib/imaging/client/repo";
+import type { DoctorRef, Repo } from "@/lib/imaging/client/repo";
 import { RepoError } from "@/lib/imaging/client/repo";
 import { errorText, Modal, useToast } from "./ui";
 import { tr } from "@/lib/imaging/lang";
@@ -75,8 +76,11 @@ export function PatientsPage({
   onPatientChanged,
   onImported,
   queue,
+  doctors = [],
 }: {
   queue?: UploadQueue;
+  /** The doctors whose patients this person sees (a filter when there are several). */
+  doctors?: DoctorRef[];
   repo: Repo;
   patients: Patient[];
   loading: boolean;
@@ -94,6 +98,7 @@ export function PatientsPage({
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<TreatmentStatus | "">("");
   const [branch, setBranch] = useState<Branch | "">("");
+  const [doctor, setDoctor] = useState("");
   const [sort, setSort] = useState<Sort>("updated");
   const [caseType, setCaseType] = useState("");
   const [menu, setMenu] = useState<"status" | "sort" | null>(null);
@@ -115,6 +120,7 @@ export function PatientsPage({
         (p) =>
           (!status || p.status === status) &&
           (!branch || p.branch === branch) &&
+          (!doctor || (p.doctorId ? p.doctorId === doctor : doctorKey(p.doctor) === doctorKey(doctors.find((d) => d.id === doctor)?.name ?? ""))) &&
           (!caseType || p.caseType === caseType),
       )
       .filter(
@@ -133,7 +139,7 @@ export function PatientsPage({
     };
     return list.sort(by[sort]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patients, tab, query, status, branch, sort, caseType]);
+  }, [patients, tab, query, status, branch, doctor, sort, caseType]);
 
   const setTag = async (p: Patient, t: string | undefined) => {
     setTagFor(null);
@@ -261,6 +267,21 @@ export function PatientsPage({
                 </option>
               ))}
             </select>
+            {doctors.length > 1 && (
+              <select
+                className="im-input !w-auto max-w-[12rem] !rounded-full text-sm"
+                value={doctor}
+                onChange={(e) => setDoctor(e.target.value)}
+                aria-label={tr("الطبيب")}
+              >
+                <option value="">{tr("كل الأطباء")}</option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <span className="relative">
               <button
                 className="im-btn"

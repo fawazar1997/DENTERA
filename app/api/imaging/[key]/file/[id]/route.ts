@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { scopeFor } from "@/lib/imaging/access";
 import { imagingGuard } from "@/lib/imaging/guard";
 import { fileBytes, fileThumbnail, ImagingStore } from "@/lib/imaging/driveStore";
 
@@ -13,7 +14,7 @@ export const maxDuration = 60;
 export async function GET(req: NextRequest, { params }: { params: { key: string; id: string } }) {
   const g = await imagingGuard(params.key);
   if (g instanceof NextResponse) return g;
-  const file = await new ImagingStore(g.settings, g.user.name).getFile(params.id).catch(() => null);
+  const file = await new ImagingStore(g.settings, g.user.name, scopeFor(g.settings, g.user)).getFile(params.id).catch(() => null);
   if (!file) return NextResponse.json({ error: "not-found" }, { status: 404 });
   const headers = { "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" };
   if (req.nextUrl.searchParams.get("thumb")) {

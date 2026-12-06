@@ -15,6 +15,7 @@ vi.mock("@/lib/googleDrive", () => ({
 vi.mock("@/lib/privateBlob", () => ({ readPrivateFile: async () => null, putPrivateFile: async () => undefined }));
 
 import { ConflictError, ImagingStore, InputError } from "@/lib/imaging/driveStore";
+import { doctorsFor, scopeFor, type ImagingSettings, type ImagingUser } from "@/lib/imaging/access";
 import type { Patient, Visit } from "@/lib/imaging/types";
 
 const settings = () => ({ rootFolderId: "ROOTFOLDER0001", key: "k", users: [] });
@@ -129,5 +130,61 @@ describe("ImagingStore on Drive", () => {
     expect((await store.getCeph(p.id, v.id))?.points.N).toEqual({ x: 3, y: 4 });
     await expect(store.saveCeph({ ...c, points: {} })).rejects.toBeInstanceOf(ConflictError);
     expect(again.version).not.toBe(c.version);
+  });
+});
+
+describe("who sees which patients", () => {
+  const person = (id: string, name: string, role: ImagingUser["role"], doctorIds?: string[]): ImagingUser => ({ id, name, role, active: true, createdAt: "", doctorIds });
+  const users = [
+    person("d1", "د. مانع الأحمري", "doctor"),
+    person("d2", "د. سارة", "doctor"),
+    person("a1", "مساعدة", "assistant", ["d2"]),
+    person("m1", "المدير", "manager"),
+  ];
+  const s = (): ImagingSettings => ({ rootFolderId: "ROOTFOLDER0001", key: "k", users });
+  const as = (id: string) => {
+    const u = users.find((x) => x.id === id)!;
+    return new ImagingStore(s(), u.name, scopeFor(s(), u), doctorsFor(s(), u));
+  };
+  beforeEach(() => {
+    drive.current = new FakeDrive();
+  });
+
+  it("files a doctor's new patient under them, and hides it from other doctors", async () => {
+    const p = await as("d1").createPatient(patient({ doctor: "anything", doctorId: "d2" }));
+    expect(p).toMatchObject({ doctorId: "d1", doctor: "د. مانع الأحمري" });
+    expect((await as("d1").listPatients()).map((x) => x.id)).toEqual([p.id]);
+    expect(await as("d2").listPatients()).toEqual([]);
+    await expect(as("d2").getPatient(p.id)).rejects.toBeInstanceOf(InputError);
+    await expect(as("d2").assertPatient(p.id)).rejects.toBeInstanceOf(InputError);
+    expect(await as("m1").listPatients()).toHaveLength(1);
+  });
+
+  it("lets an assistant see and file only their doctors' patients", async () => {
+    const mine = await as("d2").createPatient(patient({ fileNo: "1" }));
+    const other = await as("d1").createPatient(patient({ fileNo: "2" }));
+    expect((await as("a1").listPatients()).map((x) => x.id)).toEqual([mine.id]);
+    await expect(as("a1").getPatient(other.id)).rejects.toBeInstanceOf(InputError);
+    const filed = await as("a1").createPatient(patient({ fileNo: "3", doctorId: "d1" }));
+    expect(filed.doctorId).toBe("d2"); // their only doctor
+  });
+
+  it("matches patients saved before doctor ids by the doctor's name, and hides their files", async () => {
+    const old = await new ImagingStore(s(), "x").createPatient(patient({ fileNo: "9", doctor: "مانع الأحمري" }));
+    expect(old.doctorId).toBeUndefined();
+    expect((await as("d1").listPatients()).map((x) => x.id)).toEqual([old.id]);
+    const v = await as("d1").createVisit({ id: crypto.randomUUID(), patientId: old.id, date: "2026-12-01", type: "records", label: "قبل العلاج", createdAt: "" });
+    const url = await as("d1").startFileUpload({ patientId: old.id, visitId: v.id, kind: "photo", name: "a.jpg", mime: "image/jpeg", size: 10 });
+    const fileId = url.split("/").pop()!;
+    expect(await as("d1").getFile(fileId)).not.toBeNull();
+    expect(await as("d2").getFile(fileId)).toBeNull();
+  });
+
+  it("lets a manager pick any doctor or keep an imported name", async () => {
+    const p = await as("m1").createPatient(patient({ doctorId: "d2" }));
+    expect(p).toMatchObject({ doctorId: "d2", doctor: "د. سارة" });
+    const q = await as("m1").createPatient(patient({ fileNo: "77", doctor: "د. من النظام" }));
+    expect(q).toMatchObject({ doctor: "د. من النظام" });
+    expect(q.doctorId).toBeUndefined();
   });
 });

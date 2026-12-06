@@ -5,13 +5,19 @@
 
 import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { readPrivateFile, putPrivateFile } from "../privateBlob";
+import { doctorKey } from "./types";
 
-export type ImagingRole = "doctor" | "assistant";
+export { doctorKey };
+
+/** doctor: own patients; assistant: the patients of the doctors they are linked to; manager: everyone. */
+export type ImagingRole = "doctor" | "assistant" | "manager";
 export type ImagingUser = {
   id: string;
   name: string;
   role: ImagingRole;
   active: boolean;
+  /** An assistant's doctors (user ids). */
+  doctorIds?: string[];
   /** scrypt(code, salt), hex. */
   codeHash?: string;
   salt?: string;
@@ -141,3 +147,27 @@ export function loginFailed(ip: string) {
   else a.n++;
 }
 export const loginSucceeded = (ip: string) => attempts.delete(ip);
+
+// --- Who sees which patients ---
+
+export type DoctorRef = { id: string; name: string };
+/** The patients a person may see: all of them, or those of these doctors (by id; by name for patients saved before ids). */
+export type PatientScope = { all: true } | { all: false; ids: Set<string>; names: Set<string> };
+
+/** The doctors a person may file patients under (the «الطبيب» list). */
+export function doctorsFor(settings: ImagingSettings, user: ImagingUser): DoctorRef[] {
+  const active = settings.users.filter((u) => u.role === "doctor" && u.active);
+  const list = user.role === "manager" ? active : user.role === "doctor" ? [user] : active.filter((d) => user.doctorIds?.includes(d.id));
+  return list.map((d) => ({ id: d.id, name: d.name })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+}
+
+export function scopeFor(settings: ImagingSettings, user: ImagingUser): PatientScope {
+  if (user.role === "manager") return { all: true };
+  const docs = doctorsFor(settings, user);
+  return { all: false, ids: new Set(docs.map((d) => d.id)), names: new Set(docs.map((d) => doctorKey(d.name))) };
+}
+
+export function inScope(scope: PatientScope, p: { doctorId?: string; doctor: string }): boolean {
+  if (scope.all) return true;
+  return p.doctorId ? scope.ids.has(p.doctorId) : scope.names.has(doctorKey(p.doctor));
+}

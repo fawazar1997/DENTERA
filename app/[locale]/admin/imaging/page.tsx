@@ -28,6 +28,7 @@ export default async function ImagingAdminPage({ params, searchParams }: { param
     user: L("تم الحفظ.", "Saved."),
     options: L("تم الحفظ.", "Saved."),
   };
+  const doctors = s.users.filter((u) => u.role === "doctor").map((u) => ({ id: u.id, name: u.name }));
   const dmy = (iso?: string) => (iso ? `⁦${iso.slice(0, 10).split("-").reverse().join("-")}⁩` : "—");
 
   return (
@@ -127,8 +128,19 @@ export default async function ImagingAdminPage({ params, searchParams }: { param
           {L("الأطباء والمساعدون", "Doctors and assistants")}
         </h2>
         <p className="mt-1 text-sm text-ink-500">{L("لكل شخص رمز دخول خاص. الرمز يظهر مرة واحدة عند إنشائه؛ إذا نُسي أنشئ له رمزاً جديداً (القديم يتوقف فوراً).", "Each person has their own access code. It's shown once when created; if it's forgotten, issue a new one (the old one stops at once).")}</p>
+        <ul className="mt-2 space-y-0.5 text-sm text-ink-600">
+          <li>
+            <b>{L("طبيب", "Doctor")}</b>: {L("يرى مرضاه فقط، والمريض الجديد يُسجَّل باسمه.", "sees only their own patients; new patients are filed under them.")}
+          </li>
+          <li>
+            <b>{L("مساعد", "Assistant")}</b>: {L("يرى مرضى الأطباء المحددين له فقط.", "sees only the patients of the doctors ticked for them.")}
+          </li>
+          <li>
+            <b>{L("مدير", "Manager")}</b>: {L("يرى كل المرضى ويختار أي طبيب.", "sees every patient and can pick any doctor.")}
+          </li>
+        </ul>
         <div className="mt-4">
-          <IssueCode locale={locale} />
+          <IssueCode locale={locale} doctors={doctors} />
         </div>
         <div className="mt-5 overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">
@@ -159,8 +171,23 @@ export default async function ImagingAdminPage({ params, searchParams }: { param
                       <select name="role" defaultValue={u.role} className="input py-1.5 text-sm" aria-label={L("الدور", "Role")}>
                         <option value="doctor">{L("طبيب", "Doctor")}</option>
                         <option value="assistant">{L("مساعد", "Assistant")}</option>
+                        <option value="manager">{L("مدير", "Manager")}</option>
                       </select>
                       <input type="checkbox" name="active" defaultChecked={u.active} aria-label={L("مفعّل", "Active")} className="justify-self-center" />
+                      {u.role === "assistant" && (
+                        <fieldset className="col-span-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-700">
+                          <legend className="sr-only">{L("أطباء المساعد", "The assistant's doctors")}</legend>
+                          <span className="font-semibold text-ink-500">{L("يعمل مع:", "Works with:")}</span>
+                          {doctors.length === 0 && <span className="text-ink-500">{L("أضف طبيباً أولاً.", "Add a doctor first.")}</span>}
+                          {doctors.map((d) => (
+                            <label key={d.id} className="flex items-center gap-1">
+                              <input type="checkbox" name="doctorIds" value={d.id} defaultChecked={u.doctorIds?.includes(d.id)} />
+                              {d.name}
+                            </label>
+                          ))}
+                          {!u.doctorIds?.length && doctors.length > 0 && <span className="font-bold text-accent-800">{L("لا يرى أي مريض حتى تختار أطباءه.", "Sees no patients until doctors are ticked.")}</span>}
+                        </fieldset>
+                      )}
                     </form>
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-xs text-ink-500">{dmy(u.lastLoginAt)}</td>
@@ -178,7 +205,7 @@ export default async function ImagingAdminPage({ params, searchParams }: { param
                     </div>
                   </td>
                   <td className="px-2 py-2">
-                    <IssueCode locale={locale} id={u.id} compact />
+                    <IssueCode locale={locale} id={u.id} compact doctors={doctors} />
                   </td>
                 </tr>
               ))}

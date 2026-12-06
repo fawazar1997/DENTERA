@@ -206,10 +206,7 @@ function Shell({
     }
   };
   const setHidden = (v: boolean) => (setHide(v), remember("im-hide", v));
-  const doctors = useMemo(
-    () => [...new Set(patients.map((p) => p.doctor).filter(Boolean))].sort(),
-    [patients],
-  );
+  const doctors = me?.doctors ?? [];
   const signOut = async () => {
     await fetch(`/api/imaging/${linkKey}/login`, { method: "DELETE" }).catch(
       () => undefined,
@@ -326,7 +323,7 @@ function Shell({
                     {me.name}
                   </span>
                   <span className="im-muted block truncate text-[11px]">
-                    {me.role === "doctor" ? tr("طبيب") : tr("مساعد")}
+                    {me.role === "manager" ? tr("مدير") : me.role === "doctor" ? tr("طبيب") : tr("مساعد")}
                   </span>
                 </span>
               )}
@@ -393,6 +390,7 @@ function Shell({
             }
             onImported={() => void loadPatients()}
             queue={queue}
+            doctors={doctors}
           />
         )}
       </main>

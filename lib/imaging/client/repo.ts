@@ -5,7 +5,9 @@
 import { DEFAULT_CASE_TYPES, type CephRecord, type Jaw, type Patient, type Post, type SlotId, type StoredFile, type Visit } from "../types";
 import { localImagingDb } from "./db";
 
-export type Me = { name: string; role: "doctor" | "assistant"; folder: string; ready: boolean; keepOriginalScans: boolean };
+export type DoctorRef = { id: string; name: string };
+/** The signed-in person; `doctors`: whom they may file a patient under (and whose patients they see). */
+export type Me = { name: string; role: "doctor" | "assistant" | "manager"; doctors: DoctorRef[]; folder: string; ready: boolean; keepOriginalScans: boolean };
 export type NewFile = {
   patientId: string;
   visitId: string;
@@ -188,7 +190,18 @@ export class LocalRepo implements Repo {
   private db = localImagingDb();
   constructor(private user = "تجربة") {}
   async me(): Promise<Me> {
-    return { name: this.user, role: "doctor", folder: "محلي (تجريبي)", ready: true, keepOriginalScans: false };
+    // The local demo works as a manager with two sample doctors.
+    return {
+      name: this.user,
+      role: "manager",
+      doctors: [
+        { id: "local-doctor-1", name: "د. تجربة" },
+        { id: "local-doctor-2", name: "د. اختبار" },
+      ],
+      folder: "محلي (تجريبي)",
+      ready: true,
+      keepOriginalScans: false,
+    };
   }
   async caseTypes() {
     try {

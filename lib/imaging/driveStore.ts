@@ -6,8 +6,8 @@
 // site finds things by them, never by names: renaming in Drive by hand doesn't break anything.
 
 import { driveApi, driveFetch, DriveError, startUpload } from "../googleDrive";
-import type { ImagingSettings } from "./access";
-import { saveImagingSettings } from "./access";
+import type { DoctorRef, ImagingSettings, PatientScope } from "./access";
+import { doctorKey, inScope, saveImagingSettings } from "./access";
 import {
   DEFAULT_CASE_TYPES,
   PHOTO_SLOTS,
@@ -152,7 +152,40 @@ const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g,
 
 export class ImagingStore {
   private folders = new Map<string, string>();
-  constructor(private settings: ImagingSettings, private by: string) {}
+  private allowed = new Map<string, boolean>();
+  /**
+   * `scope`: whose patients this person may see (all, or their doctors'); `doctors`: whom they may
+   * file a patient under. Tests and maintenance use the defaults (everything).
+   */
+  constructor(
+    private settings: ImagingSettings,
+    private by: string,
+    private scope: PatientScope = { all: true },
+    private doctors?: DoctorRef[]
+  ) {}
+
+  /** Throws «not found» for a patient outside this person's scope (as if it didn't exist). */
+  async assertPatient(patientId: string): Promise<void> {
+    if (this.scope.all) return;
+    let ok = this.allowed.get(patientId);
+    if (ok === undefined) {
+      const f = (await list(this.base({ kind: "patient", patientId })))[0];
+      ok = Boolean(f) && inScope(this.scope, this.fromPatientItem(f));
+      this.allowed.set(patientId, ok);
+    }
+    if (!ok) throw new InputError("not-found");
+  }
+
+  /** The doctor a patient is saved under: one this person may use; the name always follows the id. */
+  private withDoctor(p: Patient): Patient {
+    const list = this.doctors;
+    if (!list) return p;
+    const pick = list.find((d) => d.id === p.doctorId) ?? list.find((d) => !p.doctorId && doctorKey(d.name) === doctorKey(p.doctor));
+    if (pick) return { ...p, doctorId: pick.id, doctor: pick.name };
+    if (this.scope.all) return { ...p, doctorId: undefined }; // a manager may keep a name with no account (imports)
+    if (list.length === 1) return { ...p, doctorId: list[0].id, doctor: list[0].name };
+    throw new InputError("doctor");
+  }
 
   private get root(): string {
     if (!this.settings.rootFolderId) throw new InputError("no-folder");
@@ -186,7 +219,7 @@ export class ImagingStore {
   // Patients
 
   private patientProps(p: Patient) {
-    return { kind: "patient", patientId: p.id, fileNo: p.fileNo, n: p.name, d: p.doctor, b: p.branch, s: p.status, ss: p.statusSince, g: p.gender, ct: p.caseType, ua: p.updatedAt, ca: p.createdAt };
+    return { kind: "patient", patientId: p.id, fileNo: p.fileNo, n: p.name, d: p.doctor, di: p.doctorId, b: p.branch, s: p.status, ss: p.statusSince, g: p.gender, ct: p.caseType, ua: p.updatedAt, ca: p.createdAt };
   }
   private fromPatientItem(f: DriveItem): Patient {
     const a = f.appProperties ?? {};
@@ -195,6 +228,7 @@ export class ImagingStore {
       fileNo: a.fileNo,
       name: a.n ?? "",
       doctor: a.d ?? "",
+      doctorId: a.di || undefined,
       branch: (a.b as Patient["branch"]) ?? "abha",
       status: (a.s as Patient["status"]) ?? "registration",
       statusSince: a.ss ?? "",
@@ -207,7 +241,10 @@ export class ImagingStore {
   }
 
   async listPatients(): Promise<Patient[]> {
-    return (await list(this.base({ kind: "patient" }))).map((f) => this.fromPatientItem(f)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return (await list(this.base({ kind: "patient" })))
+      .map((f) => this.fromPatientItem(f))
+      .filter((p) => inScope(this.scope, p))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   private async patientItem(id: string): Promise<DriveItem> {
@@ -222,6 +259,7 @@ export class ImagingStore {
   }
 
   async getPatient(id: string): Promise<Patient> {
+    await this.assertPatient(id);
     const f = await this.patientItem(id);
     const data = await readJson<Patient>(f.id);
     return { ...data, version: f.version };
@@ -235,7 +273,7 @@ export class ImagingStore {
     if (!input.fileNo.trim() || !input.name.trim()) throw new InputError("fields");
     if (await this.fileNoTaken(input.fileNo)) throw new InputError("file-no-taken");
     const now = new Date().toISOString();
-    const p: Patient = { ...input, createdAt: now, updatedAt: now, createdBy: this.by, updatedBy: this.by };
+    const p: Patient = { ...this.withDoctor(input), createdAt: now, updatedAt: now, createdBy: this.by, updatedBy: this.by };
     delete p.version;
     const folder = await createFolder(safeName(`${p.fileNo} - ${p.name}`), await this.patientsFolder(), this.base({ kind: "patientFolder", patientId: p.id, fileNo: p.fileNo }));
     const f = await createJson("patient.json", folder, this.base(this.patientProps(p)), p);
@@ -243,6 +281,8 @@ export class ImagingStore {
   }
 
   async updatePatient(input: Patient): Promise<Patient> {
+    await this.assertPatient(input.id);
+    input = this.withDoctor(input);
     const f = await this.patientItem(input.id);
     if (input.version && f.version !== input.version) throw new ConflictError();
     const old = await readJson<Patient>(f.id);
@@ -257,7 +297,9 @@ export class ImagingStore {
       updatedBy: this.by,
     };
     delete p.version;
+    if (!input.doctorId) delete p.doctorId;
     const saved = await updateJson(f.id, p, patchProps(this.patientProps(p)));
+    this.allowed.delete(p.id);
     if (p.fileNo !== old.fileNo || p.name !== old.name) {
       const folder = await this.patientFolder(p.id);
       await patchItem(folder.id, { name: safeName(`${p.fileNo} - ${p.name}`), appProperties: { fileNo: p.fileNo } });
@@ -276,6 +318,7 @@ export class ImagingStore {
   }
 
   async deletePatient(id: string, fileNo: string) {
+    await this.assertPatient(id);
     const p = await this.patientItem(id);
     if (p.appProperties?.fileNo !== fileNo) throw new InputError("confirm");
     await trash((await this.patientFolder(id)).id);
@@ -394,7 +437,13 @@ export class ImagingStore {
   async getFile(id: string): Promise<StoredFile | null> {
     const f = await getItem(id);
     if (!f || f.trashed || f.appProperties?.app !== APP || f.appProperties?.root !== this.root) return null;
-    return this.fromFileItem(f);
+    const file = this.fromFileItem(f);
+    try {
+      await this.assertPatient(file.patientId);
+    } catch {
+      return null;
+    }
+    return file;
   }
 
   private where(kind: FileKind, slot: SlotId | null | undefined): keyof typeof VISIT_FOLDERS {

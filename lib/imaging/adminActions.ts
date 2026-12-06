@@ -67,6 +67,16 @@ export async function saveImagingOptionsAction(f: FormData) {
 
 export type CodeResult = { name?: string; code?: string; error?: string };
 
+const roleOf = (f: FormData): ImagingRole => {
+  const r = str(f, "role");
+  return r === "assistant" || r === "manager" ? r : "doctor";
+};
+/** An assistant's doctors: only people who are doctors. */
+const doctorIdsOf = (f: FormData, s: { users: { id: string; role: ImagingRole }[] }) => {
+  const ids = new Set(f.getAll("doctorIds").map(String));
+  return s.users.filter((u) => u.role === "doctor" && ids.has(u.id)).map((u) => u.id);
+};
+
 /** Adds a person, or gives an existing one a new code. The code is returned once and never kept. */
 export async function issueImagingCodeAction(_prev: CodeResult, f: FormData): Promise<CodeResult> {
   const user = await requireAdmin();
@@ -77,8 +87,9 @@ export async function issueImagingCodeAction(_prev: CodeResult, f: FormData): Pr
   if (!person) {
     const name = str(f, "name").slice(0, 60);
     if (!name) return { error: "name" };
-    const role: ImagingRole = str(f, "role") === "assistant" ? "assistant" : "doctor";
+    const role = roleOf(f);
     person = { id: newImagingId(), name, role, active: true, createdAt: new Date().toISOString() };
+    if (role === "assistant") person.doctorIds = doctorIdsOf(f, s);
     s.users.push(person);
   }
   Object.assign(person, hashCode(code), { active: true });
@@ -97,8 +108,10 @@ export async function updateImagingUserAction(f: FormData) {
     if (f.get("delete") === "1") s.users = s.users.filter((u) => u !== person);
     else {
       person.name = str(f, "name").slice(0, 60) || person.name;
-      person.role = str(f, "role") === "assistant" ? "assistant" : "doctor";
+      person.role = roleOf(f);
       person.active = f.get("active") === "on";
+      if (person.role === "assistant") person.doctorIds = doctorIdsOf(f, s);
+      else delete person.doctorIds;
     }
     await saveImagingSettings(s);
     await logActivity(user, SECTION, f.get("delete") === "1" ? "delete" : "update", person.name);
