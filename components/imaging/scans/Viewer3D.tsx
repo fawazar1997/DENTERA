@@ -89,7 +89,10 @@ export const Viewer3D = forwardRef<ViewerHandle, { items: ViewerItem[]; stone: b
     if (box.isEmpty()) return;
     const c = box.getCenter(new THREE.Vector3());
     const r = box.getSize(new THREE.Vector3()).length() / 2;
-    const dist = r / Math.sin((s.camera.fov * Math.PI) / 360) * 1.05;
+    // Fit the narrower of the two view angles (a phone held upright is narrow, not short).
+    const vHalf = (s.camera.fov * Math.PI) / 360;
+    const hHalf = Math.atan(Math.tan(vHalf) * s.camera.aspect);
+    const dist = (r / Math.sin(Math.min(vHalf, hHalf))) * 1.05;
     const dir = { front: [0, 1, 0.15], top: [0, 0.001, 1], bottom: [0, 0.001, -1], right: [1, 0, 0.1], left: [-1, 0, 0.1] }[preset];
     s.camera.position.copy(c).add(new THREE.Vector3(...(dir as [number, number, number])).normalize().multiplyScalar(dist));
     s.controls.target.copy(c);

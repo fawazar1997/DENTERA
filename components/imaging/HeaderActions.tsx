@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, FileText, Sparkles, Upload } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { Post } from "@/lib/imaging/types";
@@ -10,12 +10,15 @@ import { OPEN_POST } from "./posts/events";
 import type { AppContext } from "./ImagingApp";
 import type { PatientContext } from "./PatientPage";
 import { pickFiles, uploadBatch } from "./photos/upload";
-import { useToast } from "./ui";
+import { useDismiss, useToast } from "./ui";
 import { tr } from "@/lib/imaging/lang";
 
 /** The patient page's top actions: «رفع صور» (photos / X-rays / scans) and, later, posts and reports. */
 export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: AppContext; extra?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
+  const closeMenu = useCallback(() => setOpen(false), []);
+  useDismiss(open, closeMenu, menuRef);
   const [composer, setComposer] = useState<{ post?: Post } | null>(null);
   const [report, setReport] = useState(false);
   const toast = useToast();
@@ -34,7 +37,7 @@ export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: A
   };
   return (
     <>
-      <span className="relative inline-flex">
+      <span className="relative inline-flex" ref={menuRef}>
         <button className="im-btn im-btn-primary !rounded-e-none" onClick={() => void go("image/*", "photo")}>
           <Upload className="h-4 w-4" />
           {tr("رفع صور")}
@@ -43,7 +46,7 @@ export function HeaderActions({ ctx, app, extra }: { ctx: PatientContext; app: A
           <ChevronDown className="h-4 w-4" />
         </button>
         {open && (
-          <span role="menu" className="im-card absolute end-0 top-11 z-30 flex w-44 flex-col p-1 shadow-xl" onMouseLeave={() => setOpen(false)}>
+          <span role="menu" className="im-card absolute end-0 top-11 z-30 flex w-44 flex-col p-1 shadow-xl">
             <button role="menuitem" className="rounded-lg px-3 py-2 text-start text-sm hover:bg-[var(--im-surface-2)]" onClick={() => void go("image/*", "photo")}>
               {tr("صور")}
             </button>

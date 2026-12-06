@@ -1,7 +1,7 @@
 "use client";
 
 import { doctorLabel, patientDoctor } from "@/lib/imaging/client/doctors";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { UploadQueue } from "@/lib/imaging/client/uploads";
 import { createSampleData } from "./seed";
 import {
@@ -29,7 +29,7 @@ import {
 } from "@/lib/imaging/types";
 import type { DoctorRef, Repo } from "@/lib/imaging/client/repo";
 import { RepoError } from "@/lib/imaging/client/repo";
-import { errorText, Modal, useToast } from "./ui";
+import { errorText, Modal, useDismiss, useToast } from "./ui";
 import { tr } from "@/lib/imaging/lang";
 
 type Sort = "updated" | "name" | "fileNo" | "since";
@@ -104,6 +104,15 @@ export function PatientsPage({
   const [caseType, setCaseType] = useState("");
   const [menu, setMenu] = useState<"status" | "sort" | null>(null);
   const [tagFor, setTagFor] = useState<string | null>(null);
+  // Menus close on a tap outside them or Esc.
+  const statusRef = useRef<HTMLSpanElement>(null);
+  const sortRef = useRef<HTMLSpanElement>(null);
+  const tagRef = useRef<HTMLSpanElement>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const closeTag = useCallback(() => setTagFor(null), []);
+  useDismiss(menu === "status", closeMenu, statusRef);
+  useDismiss(menu === "sort", closeMenu, sortRef);
+  useDismiss(tagFor !== null, closeTag, tagRef);
   const [addingType, setAddingType] = useState(false);
   const [importing, setImporting] = useState(false);
 
@@ -228,7 +237,7 @@ export function PatientsPage({
               />
             </label>
             {tab === "treatment" && (
-              <span className="relative">
+              <span className="relative" ref={statusRef}>
                 <button
                   className="im-btn w-full sm:w-auto"
                   style={{ borderRadius: 999 }}
@@ -300,7 +309,7 @@ export function PatientsPage({
               ))}
               <option value="__add">+ {tr("إضافة نوع حالة")}</option>
             </select>
-            <span className="relative">
+            <span className="relative" ref={sortRef}>
               <button
                 className="im-btn w-full sm:w-auto"
                 style={{ borderRadius: 999 }}
@@ -401,7 +410,7 @@ export function PatientsPage({
                       </span>
                     </span>
                   </button>
-                  <span className="relative hidden flex-shrink-0 md:block">
+                  <span className="relative hidden flex-shrink-0 md:block" ref={tagFor === p.id ? tagRef : undefined}>
                     <button
                       className="im-chip hover:bg-[var(--im-line)]"
                       onClick={() => setTagFor(tagFor === p.id ? null : p.id)}

@@ -111,3 +111,10 @@
 .im-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
 .im-scroll::-webkit-scrollbar-thumb { background: var(--im-line); border-radius: 8px; }
 .im-dropzone { outline: 2px dashed var(--im-brand-text); outline-offset: -6px; background: var(--im-brand-soft); }
+
+/* Touch screens: iPhones zoom into any field under 16px when it is tapped, so fields are 16px there. */
+@media (pointer: coarse) {
+  .im-root input:not([type="checkbox"]):not([type="radio"]),
+  .im-root select,
+  .im-root textarea { font-size: 16px !important; }
+}

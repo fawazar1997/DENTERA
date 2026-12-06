@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -39,7 +40,7 @@ import {
   type Visit,
   visitLabel,
 } from "@/lib/imaging/types";
-import { errorText, useConfirm, useToast } from "./ui";
+import { errorText, useConfirm, useDismiss, useToast } from "./ui";
 import { PatientForm } from "./PatientForm";
 import { VisitForm } from "./VisitForm";
 import { Switch } from "./PatientsPage";
@@ -132,6 +133,9 @@ export function PatientPage({
   const [editing, setEditing] = useState(false);
   const [visitForm, setVisitForm] = useState<Visit | "new" | null>(null);
   const [statusMenu, setStatusMenu] = useState(false);
+  const statusRef = useRef<HTMLSpanElement>(null);
+  const closeStatus = useCallback(() => setStatusMenu(false), []);
+  useDismiss(statusMenu, closeStatus, statusRef);
   const [side, setSide] = useState<"visits" | "posts">("visits");
   const [collapsed, setCollapsed] = useState(false);
   // Phones: the visits are a bar (a list to pick from); the posts open below it on demand.
@@ -345,7 +349,7 @@ export function PatientPage({
           </span>
         </span>
         <span className="ms-auto flex flex-wrap items-center gap-2">
-          <span className="relative">
+          <span className="relative" ref={statusRef}>
             <button
               className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm hover:bg-[var(--im-surface-2)]"
               onClick={() => setStatusMenu((x) => !x)}
@@ -367,7 +371,7 @@ export function PatientPage({
             {statusMenu && (
               <span
                 role="menu"
-                className="im-card absolute end-0 top-9 z-30 flex w-40 flex-col p-1 shadow-xl"
+                className="im-card absolute start-0 top-9 z-30 flex w-40 flex-col p-1 shadow-xl"
               >
                 {(Object.keys(STATUS_NAMES) as TreatmentStatus[]).map((s) => (
                   <button

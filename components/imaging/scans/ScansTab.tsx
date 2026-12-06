@@ -244,7 +244,7 @@ export function ScansTab({ ctx, app, extra }: { ctx: PatientContext; app: AppCon
                 </button>
               </span>
             </div>
-            <div className="relative h-[min(65vh,560px)] bg-[var(--im-surface-2)]">
+            <div className="relative h-[min(52vh,420px)] touch-none bg-[var(--im-surface-2)] sm:h-[min(65vh,560px)]">
               <Viewer3D ref={viewer} items={items} stone={stone} onInfo={(id, i) => setInfo((x) => ({ ...x, [id]: i }))} />
               {scans.length > 0 && !items.length && (
                 <p className="im-muted absolute inset-0 flex items-center justify-center gap-2 text-sm">

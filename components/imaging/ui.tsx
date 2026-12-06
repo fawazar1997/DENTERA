@@ -93,6 +93,23 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
 export const useConfirm = () => useContext(ConfirmContext);
 export const useToast = () => useContext(ToastContext);
 
+/** Closes a menu on a tap / click outside `ref` or on Esc (touch screens have no mouse-leave). */
+export function useDismiss(open: boolean, close: () => void, ref: { current: HTMLElement | null }) {
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, close, ref]);
+}
+
 export function StatusChip({ status }: { status: TreatmentStatus }) {
   return <span className={`im-chip im-chip-${status}`}>{STATUS_NAMES[status]}</span>;
 }
