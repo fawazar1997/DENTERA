@@ -7,6 +7,7 @@ import type { BookingStatus } from "@/lib/types";
 import { addDays, inRange, periodRange, riyadhDay, type Period } from "@/lib/bookingPeriod";
 import type { BookingStatsText } from "@/lib/bookingStatsText";
 import { STATUS_ORDER, STATUS_STYLE, type BoardBooking, type BoardLabels } from "./BookingsBoard";
+import { PrintButton } from "./coordinators/PrintButton";
 
 type Option = { id: string; name: string };
 type Props = {
@@ -108,10 +109,48 @@ export function BookingsStats({ bookings, departments, branches, extensions, loc
     setSource("");
   };
 
+  // On paper: what was printed (title, period, filters, when).
+  const tag = locale === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB";
+  const dayText = (d: string) => new Intl.DateTimeFormat(tag, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+  const periodNames: Record<Period, string> = {
+    "": labels.periodAll,
+    today: labels.periodToday,
+    yesterday: labels.periodYesterday,
+    week: labels.periodWeek,
+    month: labels.periodMonth,
+    lastMonth: labels.periodLastMonth,
+    custom: labels.periodCustom,
+  };
+  const periodText =
+    range.from || range.to
+      ? `${periodNames[period]}: ${range.from ? dayText(range.from) : "…"} – ${range.to ? dayText(range.to) : "…"}`
+      : periodNames[period];
+  const filterText = [
+    department && departments.find((d) => d.id === department)?.name,
+    branch && branches.find((b) => b.id === branch)?.name,
+    extension && (extension === "-" ? t.unassigned : `${labels.extensionShort} ${extension}`),
+    source,
+  ].filter(Boolean).join(" · ");
+
   return (
-    <div className="space-y-5">
+    <div id="bookings-stats" className="space-y-5">
+      <div className="hidden border-b border-ink-100 pb-3 print:block">
+        <p className="text-lg font-extrabold text-ink-950">{t.title}</p>
+        <p className="mt-1 text-sm text-ink-700">
+          <b>{t.period}:</b> {periodText}
+          {filterText && (
+            <>
+              {" · "}
+              <b>{t.filters}:</b> {filterText}
+            </>
+          )}
+        </p>
+        <p className="text-xs text-ink-500">
+          {t.printedAt} {new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" }).format(new Date())}
+        </p>
+      </div>
       {/* Filters */}
-      <div className="card p-4 sm:p-5">
+      <div className="card p-4 sm:p-5 print:hidden">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label={labels.periodAll} className="input">
             <option value="">{labels.periodAll}</option>
@@ -168,14 +207,17 @@ export function BookingsStats({ bookings, departments, branches, extensions, loc
             ))}
           </select>
         </div>
-        <button type="button" onClick={reset} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 hover:underline">
-          <RotateCcw className="h-4 w-4" />
-          {t.reset}
-        </button>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onClick={reset} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 hover:underline">
+            <RotateCcw className="h-4 w-4" />
+            {t.reset}
+          </button>
+          <PrintButton target="bookings-stats" label={t.print} />
+        </div>
       </div>
 
       {/* Headline figures */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6 print:grid-cols-3">
         <Kpi icon={Inbox} label={t.total} value={nf.format(s.total)} change={prev ? change(s.total, prev.total) : null} t={t} />
         <Kpi icon={CalendarCheck} label={t.booked} value={nf.format(s.booked)} sub={`${fmtPct(s.rate)} ${t.ofTotal}`} change={prev ? change(s.booked, prev.booked) : null} t={t} />
         <Kpi icon={Percent} label={t.conversion} value={fmtPct(s.rate)} change={prev && s.rate !== null && prev.rate !== null ? { delta: Math.round((s.rate - prev.rate) * 10) / 10, points: true } : null} t={t} />
@@ -188,15 +230,15 @@ export function BookingsStats({ bookings, departments, branches, extensions, loc
         <p className="card py-14 text-center text-ink-500">{t.none}</p>
       ) : (
         <>
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] print:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <TimeChart list={list} range={range} t={t} labels={labels} nf={nf} locale={locale} />
             <StatusBars s={s} labels={labels} t={t} nf={nf} />
           </div>
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid gap-5 lg:grid-cols-2 print:grid-cols-2">
             <HourChart list={list} t={t} nf={nf} />
             <WeekdayChart list={list} t={t} nf={nf} />
           </div>
-          <div className="grid gap-5 xl:grid-cols-2">
+          <div className="grid gap-5 xl:grid-cols-2 print:grid-cols-1">
             <GroupTable
               title={t.byExtension}
               rows={group(list, (b) => (b.extension ? `${labels.extensionShort} ${b.extension}` : t.unassigned))}
@@ -240,7 +282,7 @@ function Kpi({
   t: BookingStatsText;
 }) {
   return (
-    <div className="card p-4" title={hint}>
+    <div className="card break-inside-avoid p-4" title={hint}>
       <p className="flex items-center gap-1.5 text-xs font-bold text-ink-500">
         <Icon className="h-4 w-4 text-primary-600" />
         {label}
@@ -306,7 +348,7 @@ function GroupTable({
   const shown = limit ? rows.slice(0, limit) : rows;
   const max = Math.max(1, ...shown.map((r) => r.total));
   return (
-    <section className="card min-w-0 p-4 sm:p-5">
+    <section className="card min-w-0 break-inside-avoid p-4 sm:p-5">
       <h2 className="font-bold text-ink-900">{title}</h2>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[30rem] text-sm">
@@ -361,7 +403,7 @@ function AgentTable({ list, t, nf }: { list: BoardBooking[]; t: BookingStatsText
   }, [list, t.noAgent]);
   const max = Math.max(1, ...rows.map((r) => r.requests));
   return (
-    <section className="card min-w-0 p-4 sm:p-5">
+    <section className="card min-w-0 break-inside-avoid p-4 sm:p-5">
       <h2 className="font-bold text-ink-900">{t.byAgent}</h2>
       <p className="text-xs text-ink-500">{t.byAgentHint}</p>
       {rows.length === 0 ? (
@@ -404,7 +446,7 @@ function AgentTable({ list, t, nf }: { list: BoardBooking[]; t: BookingStatsText
 function StatusBars({ s, labels, t, nf }: { s: ReturnType<typeof summarize>; labels: BoardLabels; t: BookingStatsText; nf: Intl.NumberFormat }) {
   const max = Math.max(1, ...STATUS_ORDER.map((k) => s.by[k]));
   return (
-    <section className="card min-w-0 p-4 sm:p-5">
+    <section className="card min-w-0 break-inside-avoid p-4 sm:p-5">
       <h2 className="font-bold text-ink-900">{t.byStatus}</h2>
       <ul className="mt-4 space-y-3">
         {STATUS_ORDER.map((k) => (
@@ -476,7 +518,7 @@ function TimeChart({
       : new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${k}T12:00:00Z`));
   const every = Math.max(1, Math.ceil(buckets.length / 10));
   return (
-    <section className="card min-w-0 p-4 sm:p-5">
+    <section className="card min-w-0 break-inside-avoid p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-bold text-ink-900">{unit === "day" ? t.daily : unit === "week" ? t.weekly : t.monthly}</h2>
         <span className="flex items-center gap-3 text-xs text-ink-600">
@@ -519,7 +561,7 @@ function HourChart({ list, t, nf }: { list: BoardBooking[]; t: BookingStatsText;
   for (const b of list) hours[Number(fmt.format(new Date(b.createdAt))) % 24] += 1;
   const max = Math.max(1, ...hours);
   return (
-    <section className="card min-w-0 p-4 sm:p-5">
+    <section className="card min-w-0 break-inside-avoid p-4 sm:p-5">
       <h2 className="font-bold text-ink-900">{t.byHour}</h2>
       <p className="text-xs text-ink-500">{t.byHourHint}</p>
       <div className="mt-4 flex h-36 items-end gap-[3px]" dir="ltr">
@@ -548,7 +590,7 @@ function WeekdayChart({ list, t, nf }: { list: BoardBooking[]; t: BookingStatsTe
   }
   const max = Math.max(1, ...rows.map((r) => r.total));
   return (
-    <section className="card min-w-0 p-4 sm:p-5">
+    <section className="card min-w-0 break-inside-avoid p-4 sm:p-5">
       <h2 className="font-bold text-ink-900">{t.byWeekday}</h2>
       <ul className="mt-4 space-y-2.5">
         {rows.map((r) => (

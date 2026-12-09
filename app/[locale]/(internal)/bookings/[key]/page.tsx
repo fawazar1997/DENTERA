@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookUser, LayoutGrid, Lock, TrendingUp } from "lucide-react";
+import { BookUser, LayoutGrid, Lock } from "lucide-react";
 import { supervisorText } from "@/lib/supervisorText";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { bookingsRole } from "@/lib/bookings";
@@ -10,6 +10,9 @@ import { RiyalIcon } from "@/components/RiyalIcon";
 import { getBookingsBoardData } from "@/lib/bookingBoard";
 import { BookingsBoard } from "@/components/BookingsBoard";
 import { BulkReassign } from "@/components/BulkReassign";
+import { BookingsStats } from "@/components/BookingsStats";
+import { BookingsTabs } from "@/components/BookingsTabs";
+import { bookingStatsText } from "@/lib/bookingStatsText";
 import { Logo } from "@/components/Logo";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +31,10 @@ export const metadata: Metadata = {
  */
 export default async function CallCenterBookingsPage({
   params,
+  searchParams,
 }: {
   params: { locale: string; key: string };
+  searchParams: { tab?: string };
 }) {
   const locale: Locale = isLocale(params.locale)
     ? params.locale
@@ -84,15 +89,6 @@ export default async function CallCenterBookingsPage({
               <div className="flex flex-wrap items-center gap-2">
                 {role === "supervisor" && (
                   <Link
-                    href={localePath(locale, `/bookings/${params.key}/stats`)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-primary-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-primary-600"
-                  >
-                    <TrendingUp className="h-4 w-4 flex-shrink-0" />
-                    {data.dict.admin.bookingsStats}
-                  </Link>
-                )}
-                {role === "supervisor" && (
-                  <Link
                     href={localePath(locale, `/supervisor/${params.key}`)}
                     className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-ink-950 hover:bg-sand-100"
                   >
@@ -118,26 +114,57 @@ export default async function CallCenterBookingsPage({
         </div>
       </header>
       <main className="container-x min-w-0 py-5 sm:py-6">
-        <BookingsBoard
-          bookings={data.bookings}
-          departments={data.departments}
-          extensions={data.extensions}
-          branches={data.branches}
-          locale={locale}
-          labels={data.labels}
-          accessKey={params.key}
-          canAssignExtension={role === "supervisor"}
-        />
-        {role === "supervisor" && (
-          <div className="mt-8">
-            <BulkReassign
-              doctors={data.doctors}
-              branches={data.branches}
-              extensions={data.extensions}
-              accessKey={params.key}
-              labels={data.reassignLabels}
-            />
-          </div>
+        {role === "supervisor" ? (
+          // The supervisor: the requests and the performance dashboard, as two tabs.
+          <BookingsTabs
+            initial={searchParams.tab === "stats" ? "stats" : "requests"}
+            labels={{ requests: data.dict.admin.bookingsRequestsTab, stats: data.dict.admin.bookingsStats }}
+            requests={
+              <>
+                <BookingsBoard
+                  bookings={data.bookings}
+                  departments={data.departments}
+                  extensions={data.extensions}
+                  branches={data.branches}
+                  locale={locale}
+                  labels={data.labels}
+                  accessKey={params.key}
+                  canAssignExtension
+                />
+                <div className="mt-8">
+                  <BulkReassign
+                    doctors={data.doctors}
+                    branches={data.branches}
+                    extensions={data.extensions}
+                    accessKey={params.key}
+                    labels={data.reassignLabels}
+                  />
+                </div>
+              </>
+            }
+            stats={
+              <BookingsStats
+                bookings={data.bookings}
+                departments={data.departments}
+                branches={data.branches}
+                extensions={data.extensions}
+                locale={locale}
+                labels={data.labels}
+                t={bookingStatsText(locale)}
+              />
+            }
+          />
+        ) : (
+          <BookingsBoard
+            bookings={data.bookings}
+            departments={data.departments}
+            extensions={data.extensions}
+            branches={data.branches}
+            locale={locale}
+            labels={data.labels}
+            accessKey={params.key}
+            canAssignExtension={false}
+          />
         )}
       </main>
     </div>

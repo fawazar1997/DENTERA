@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { Link2, ShieldCheck, Trash2, TrendingUp } from "lucide-react";
+import { Link2, ShieldCheck, Trash2 } from "lucide-react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { getSettings } from "@/lib/db";
 import { getBookingsBoardData } from "@/lib/bookingBoard";
@@ -10,6 +10,9 @@ import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
 import { LinkCard } from "@/components/admin/LinkCard";
 import { BookingsBoard } from "@/components/BookingsBoard";
 import { BulkReassign } from "@/components/BulkReassign";
+import { BookingsStats } from "@/components/BookingsStats";
+import { BookingsTabs } from "@/components/BookingsTabs";
+import { bookingStatsText } from "@/lib/bookingStatsText";
 import { requireAdminPage } from "@/lib/adminSession";
 
 // Admin pages always need the current data, never a stale build-time or
@@ -21,7 +24,7 @@ export default async function AdminBookingsPage({
   searchParams,
 }: {
   params: { locale: string };
-  searchParams: { deleted?: string };
+  searchParams: { deleted?: string; tab?: string };
 }) {
   await requireAdminPage(params.locale);
   const locale: Locale = isLocale(params.locale)
@@ -47,10 +50,6 @@ export default async function AdminBookingsPage({
     <div className="container-x py-10">
       <h1 className="text-2xl font-extrabold text-ink-950">{dict.admin.bookings}</h1>
       <p className="mt-1 max-w-3xl text-ink-500">{dict.admin.bookingsSubtitle}</p>
-      <Link href={localePath(locale, "/admin/bookings/stats")} className="btn-primary mt-4">
-        <TrendingUp className="h-4 w-4" />
-        {dict.admin.bookingsStats}
-      </Link>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-2">
         <LinkCard
@@ -75,23 +74,41 @@ export default async function AdminBookingsPage({
       </div>
 
       <div className="mt-8">
-        <BookingsBoard
-          bookings={data.bookings}
-          departments={data.departments}
-          extensions={data.extensions}
-          branches={data.branches}
-          locale={locale}
-          labels={data.labels}
-          canAssignExtension
-        />
-      </div>
-
-      <div className="mt-8">
-        <BulkReassign
-          doctors={data.doctors}
-          branches={data.branches}
-          extensions={data.extensions}
-          labels={data.reassignLabels}
+        <BookingsTabs
+          initial={searchParams.tab === "stats" ? "stats" : "requests"}
+          labels={{ requests: dict.admin.bookingsRequestsTab, stats: dict.admin.bookingsStats }}
+          requests={
+            <>
+              <BookingsBoard
+                bookings={data.bookings}
+                departments={data.departments}
+                extensions={data.extensions}
+                branches={data.branches}
+                locale={locale}
+                labels={data.labels}
+                canAssignExtension
+              />
+              <div className="mt-8">
+                <BulkReassign
+                  doctors={data.doctors}
+                  branches={data.branches}
+                  extensions={data.extensions}
+                  labels={data.reassignLabels}
+                />
+              </div>
+            </>
+          }
+          stats={
+            <BookingsStats
+              bookings={data.bookings}
+              departments={data.departments}
+              branches={data.branches}
+              extensions={data.extensions}
+              locale={locale}
+              labels={data.labels}
+              t={bookingStatsText(locale)}
+            />
+          }
         />
       </div>
 

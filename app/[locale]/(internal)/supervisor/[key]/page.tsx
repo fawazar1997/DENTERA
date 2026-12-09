@@ -63,7 +63,7 @@ export default async function SupervisorHomePage({ params }: { params: { locale:
   // The supervisor's own pages, as large cards.
   const cards: Card[] = [
     { href: `/bookings/${params.key}`, title: dict.admin.bookings, hint: t.bookingsHint, icon: CalendarCheck },
-    { href: `/bookings/${params.key}/stats`, title: bookingStatsText(locale).title, hint: bookingStatsText(locale).subtitle, icon: TrendingUp },
+    { href: `/bookings/${params.key}?tab=stats`, title: bookingStatsText(locale).title, hint: bookingStatsText(locale).subtitle, icon: TrendingUp },
     { href: `/forms/${params.key}`, title: dict.admin.formsArchive, hint: t.formsHint, icon: FolderOpen },
     ...(COORDINATORS_PAUSED ? [] : [{ href: `/coordinators/${params.key}`, title: t.coordinatorsTitle, hint: t.coordinatorsHint, icon: BarChart3 }]),
     // When Control Panel → Supervisor link allows it.
