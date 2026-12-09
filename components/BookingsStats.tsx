@@ -151,7 +151,7 @@ export function BookingsStats({ bookings, departments, branches, extensions, loc
       </div>
       {/* Filters */}
       <div className="card p-4 sm:p-5 print:hidden">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
           <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label={labels.periodAll} className="input">
             <option value="">{labels.periodAll}</option>
             <option value="today">{labels.periodToday}</option>
@@ -162,7 +162,7 @@ export function BookingsStats({ bookings, departments, branches, extensions, loc
             <option value="custom">{labels.periodCustom}</option>
           </select>
           {period === "custom" && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-1">
               <label className="text-xs font-semibold text-ink-500">
                 {labels.dateFrom}
                 <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} className="input mt-1" />
@@ -198,7 +198,7 @@ export function BookingsStats({ bookings, departments, branches, extensions, loc
               </option>
             ))}
           </select>
-          <select value={source} onChange={(e) => setSource(e.target.value)} aria-label={t.bySource} className="input">
+          <select value={source} onChange={(e) => setSource(e.target.value)} aria-label={t.bySource} className="input col-span-2 sm:col-span-1">
             <option value="">{t.allSources}</option>
             {sources.map((x) => (
               <option key={x} value={x}>
@@ -290,15 +290,17 @@ function Kpi({
       <p className="mt-2 text-2xl font-extrabold tabular-nums text-ink-950">{value}</p>
       {sub && <p className="mt-0.5 text-xs text-ink-500">{sub}</p>}
       {change && change.delta !== 0 && (
-        <p className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${change.delta > 0 ? "bg-primary-50 text-primary-800" : "bg-accent-100 text-ink-800"}`}>
-          {change.delta > 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
-          <span dir="ltr">
-            {change.delta > 0 ? "+" : ""}
-            {change.delta}
-            {change.points ? "" : "%"}
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
+          <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 font-bold ${change.delta > 0 ? "bg-primary-50 text-primary-800" : "bg-accent-100 text-ink-800"}`}>
+            {change.delta > 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+            <span dir="ltr">
+              {change.delta > 0 ? "+" : ""}
+              {change.delta}
+              {change.points ? "" : "%"}
+            </span>
+            {change.points && <span>{t.points}</span>}
           </span>
-          {change.points && <span>{t.points}</span>}
-          <span className="font-semibold opacity-80">{t.vsPrev}</span>
+          <span className="whitespace-nowrap font-semibold text-ink-400">{t.vsPrev}</span>
         </p>
       )}
     </div>
@@ -350,7 +352,30 @@ function GroupTable({
   return (
     <section className="card min-w-0 break-inside-avoid p-4 sm:p-5">
       <h2 className="font-bold text-ink-900">{title}</h2>
-      <div className="mt-3 overflow-x-auto">
+      {/* Phones: one compact card per row instead of a table that scrolls sideways. */}
+      <ul className="mt-2 divide-y divide-ink-50 sm:hidden print:hidden">
+        {shown.map((r) => (
+          <li key={r.name} className="py-2.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 truncate font-semibold text-ink-900">{r.name}</span>
+              <span className="shrink-0 text-sm font-bold tabular-nums text-ink-950">{nf.format(r.total)}</span>
+            </div>
+            <span className="mt-1 block h-1 rounded-full bg-ink-50">
+              <span className="block h-1 rounded-full bg-primary-500" style={{ width: `${(r.total / max) * 100}%` }} />
+            </span>
+            <MiniStats
+              items={[
+                [t.colBooked, nf.format(r.booked)],
+                [t.colRate, fmtPct(pct(r.booked, r.total))],
+                [t.colNoAnswer, nf.format(r.noAnswer)],
+                [t.colOpen, nf.format(r.open)],
+                [t.colResponse, fmtDuration(r.response)],
+              ]}
+            />
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 hidden overflow-x-auto sm:block print:block">
         <table className="w-full min-w-[30rem] text-sm">
           <thead className="text-xs text-ink-500">
             <tr>
@@ -409,7 +434,27 @@ function AgentTable({ list, t, nf }: { list: BoardBooking[]; t: BookingStatsText
       {rows.length === 0 ? (
         <p className="py-6 text-center text-sm text-ink-500">{t.noData}</p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
+        <>
+        <ul className="mt-2 divide-y divide-ink-50 sm:hidden print:hidden">
+          {rows.map((r) => (
+            <li key={r.name} className="py-2.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate font-semibold text-ink-900">{r.name}</span>
+                <span className="shrink-0 text-sm font-bold tabular-nums text-ink-950">{nf.format(r.requests)}</span>
+              </div>
+              <span className="mt-1 block h-1 rounded-full bg-ink-50">
+                <span className="block h-1 rounded-full bg-primary-500" style={{ width: `${(r.requests / max) * 100}%` }} />
+              </span>
+              <MiniStats
+                items={[
+                  [t.colBooked, nf.format(r.booked)],
+                  [t.colUpdates, nf.format(r.updates)],
+                ]}
+              />
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 hidden overflow-x-auto sm:block print:block">
           <table className="w-full min-w-[24rem] text-sm">
             <thead className="text-xs text-ink-500">
               <tr>
@@ -437,8 +482,23 @@ function AgentTable({ list, t, nf }: { list: BoardBooking[]; t: BookingStatsText
             </tbody>
           </table>
         </div>
+        </>
       )}
     </section>
+  );
+}
+
+/** A row's other figures as "label value" pairs (the phone layout of the tables). */
+function MiniStats({ items }: { items: [string, string][] }) {
+  return (
+    <dl className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-500">
+      {items.map(([k, v]) => (
+        <div key={k} className="flex gap-1">
+          <dt>{k}</dt>
+          <dd className="font-semibold tabular-nums text-ink-800">{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -546,7 +606,7 @@ function TimeChart({
       <div className="mt-1.5 flex gap-[2px] text-[10px] text-ink-400" dir="ltr">
         {buckets.map((k, i) => (
           <span key={k} className="min-w-0 flex-1 overflow-visible whitespace-nowrap text-center">
-            {i % every === 0 ? label(k) : ""}
+            {i % (every * 2) === 0 ? label(k) : i % every === 0 ? <span className="hidden sm:inline">{label(k)}</span> : ""}
           </span>
         ))}
       </div>

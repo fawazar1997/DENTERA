@@ -631,8 +631,8 @@ export function BookingsBoard({
           )}
         </div>
 
-        <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          <div className="relative">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
+          <div className="relative col-span-2 sm:col-span-1">
             <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
             <input
               type="search"
@@ -674,7 +674,7 @@ export function BookingsBoard({
             <option value="custom">{labels.periodCustom}</option>
           </select>
           {period === "custom" && (
-            <div className="grid grid-cols-2 gap-2 md:col-span-2 lg:col-span-1">
+            <div className="col-span-2 grid grid-cols-2 gap-2 lg:col-span-1">
               <label className="text-xs font-semibold text-ink-500">
                 {labels.dateFrom}
                 <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} className="input mt-1" />
@@ -711,7 +711,7 @@ export function BookingsBoard({
             maxLength={60}
             placeholder={labels.agentPlaceholder}
             aria-label={labels.agentName}
-            className="input"
+            className="input col-span-2 sm:col-span-1"
           />
         </div>
 
