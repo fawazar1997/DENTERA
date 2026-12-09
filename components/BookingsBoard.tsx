@@ -18,6 +18,7 @@ import type { BookingStatus } from "@/lib/types";
 import { telHref, whatsappHref } from "@/lib/phone";
 import { SOCIAL_ICON_PATHS } from "@/lib/socialIconPaths";
 import { updateBookingAction } from "@/lib/bookingActions";
+import { inRange, periodRange, type Period } from "@/lib/bookingPeriod";
 
 export type BoardBooking = {
   id: string;
@@ -49,6 +50,12 @@ export type BoardLabels = {
   periodAll: string;
   periodToday: string;
   periodWeek: string;
+  periodYesterday: string;
+  periodMonth: string;
+  periodLastMonth: string;
+  periodCustom: string;
+  dateFrom: string;
+  dateTo: string;
   agentName: string;
   agentPlaceholder: string;
   note: string;
@@ -82,9 +89,9 @@ export type BoardLabels = {
   colActions: string;
 };
 
-const STATUS_ORDER: BookingStatus[] = ["new", "no_answer", "callback", "contacted", "booked", "cancelled"];
+export const STATUS_ORDER: BookingStatus[] = ["new", "no_answer", "callback", "contacted", "booked", "cancelled"];
 
-const STATUS_STYLE: Record<BookingStatus, { badge: string; dot: string }> = {
+export const STATUS_STYLE: Record<BookingStatus, { badge: string; dot: string }> = {
   new: { badge: "bg-primary-500 text-white", dot: "bg-primary-500" },
   no_answer: { badge: "bg-accent-200 text-ink-900", dot: "bg-accent-500" },
   callback: { badge: "bg-sand-200 text-ink-900", dot: "bg-sand-400" },
@@ -115,10 +122,6 @@ function formatWhen(iso: string, locale: Locale): string {
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(iso));
-}
-
-function riyadhDay(iso: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(iso));
 }
 
 function formatTime(iso: string, locale: Locale): { day: string; time: string } {
@@ -546,7 +549,9 @@ export function BookingsBoard({
   // Opens on the new requests (the ones still to call); "All" shows the rest.
   const [statusFilter, setStatusFilter] = useState<BookingStatus | "">("new");
   const [department, setDepartment] = useState("");
-  const [period, setPeriod] = useState<"" | "today" | "week">("");
+  const [period, setPeriod] = useState<Period>("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [extensionFilter, setExtensionFilter] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
   const [query, setQuery] = useState("");
@@ -571,27 +576,27 @@ export function BookingsBoard({
     return () => clearInterval(timer);
   }, [router]);
 
-  const counts = useMemo(() => {
-    const c = Object.fromEntries(STATUS_ORDER.map((s) => [s, 0])) as Record<BookingStatus, number>;
-    for (const b of bookings) c[b.status] += 1;
-    return c;
-  }, [bookings]);
-
-  const results = useMemo(() => {
-    const today = riyadhDay(new Date().toISOString());
-    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  // Every filter but the status: the status counts follow the date, department, branch, extension and search.
+  const filtered = useMemo(() => {
+    const range = periodRange(period, dateFrom, dateTo);
     const terms = normalize(query).split(/\s+/).filter(Boolean);
     return bookings.filter((b) => {
-      if (statusFilter && b.status !== statusFilter) return false;
       if (department && b.departmentId !== department) return false;
       if (extensionFilter && b.extension !== extensionFilter) return false;
       if (branchFilter && b.branchId !== branchFilter) return false;
-      if (period === "today" && riyadhDay(b.createdAt) !== today) return false;
-      if (period === "week" && new Date(b.createdAt).getTime() < weekAgo) return false;
+      if (!inRange(b.createdAt, range)) return false;
       const haystack = normalize(`${b.name} ${b.phone} ${b.phone.replace(/^0/, "966")}`);
       return terms.every((t) => haystack.includes(t));
     });
-  }, [bookings, statusFilter, department, period, extensionFilter, branchFilter, query]);
+  }, [bookings, department, period, dateFrom, dateTo, extensionFilter, branchFilter, query]);
+
+  const counts = useMemo(() => {
+    const c = Object.fromEntries(STATUS_ORDER.map((s) => [s, 0])) as Record<BookingStatus, number>;
+    for (const b of filtered) c[b.status] += 1;
+    return c;
+  }, [filtered]);
+
+  const results = useMemo(() => (statusFilter ? filtered.filter((b) => b.status === statusFilter) : filtered), [filtered, statusFilter]);
 
   return (
     <div>
@@ -608,7 +613,7 @@ export function BookingsBoard({
                   statusFilter === "" ? "bg-ink-950 text-white" : "bg-ink-50 text-ink-700 hover:bg-ink-100"
                 }`}
               >
-                {labels.all} <span className="opacity-70">({bookings.length})</span>
+                {labels.all} <span className="opacity-70">({filtered.length})</span>
               </button>
             ) : (
               <button
@@ -656,14 +661,30 @@ export function BookingsBoard({
           </select>
           <select
             value={period}
-            onChange={(e) => setPeriod(e.target.value as "" | "today" | "week")}
+            onChange={(e) => setPeriod(e.target.value as Period)}
             aria-label={labels.periodAll}
             className="input"
           >
             <option value="">{labels.periodAll}</option>
             <option value="today">{labels.periodToday}</option>
+            <option value="yesterday">{labels.periodYesterday}</option>
             <option value="week">{labels.periodWeek}</option>
+            <option value="month">{labels.periodMonth}</option>
+            <option value="lastMonth">{labels.periodLastMonth}</option>
+            <option value="custom">{labels.periodCustom}</option>
           </select>
+          {period === "custom" && (
+            <div className="grid grid-cols-2 gap-2 md:col-span-2 lg:col-span-1">
+              <label className="text-xs font-semibold text-ink-500">
+                {labels.dateFrom}
+                <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} className="input mt-1" />
+              </label>
+              <label className="text-xs font-semibold text-ink-500">
+                {labels.dateTo}
+                <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} className="input mt-1" />
+              </label>
+            </div>
+          )}
           <select
             value={extensionFilter}
             onChange={(e) => setExtensionFilter(e.target.value)}

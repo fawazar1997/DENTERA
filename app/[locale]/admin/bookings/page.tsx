@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { Link2, ShieldCheck, Trash2 } from "lucide-react";
+import { Link2, ShieldCheck, Trash2, TrendingUp } from "lucide-react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { getSettings } from "@/lib/db";
 import { getBookingsBoardData } from "@/lib/bookingBoard";
@@ -47,6 +47,10 @@ export default async function AdminBookingsPage({
     <div className="container-x py-10">
       <h1 className="text-2xl font-extrabold text-ink-950">{dict.admin.bookings}</h1>
       <p className="mt-1 max-w-3xl text-ink-500">{dict.admin.bookingsSubtitle}</p>
+      <Link href={localePath(locale, "/admin/bookings/stats")} className="btn-primary mt-4">
+        <TrendingUp className="h-4 w-4" />
+        {dict.admin.bookingsStats}
+      </Link>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-2">
         <LinkCard

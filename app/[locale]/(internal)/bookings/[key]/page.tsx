@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookUser, LayoutGrid, Lock } from "lucide-react";
+import { BookUser, LayoutGrid, Lock, TrendingUp } from "lucide-react";
 import { supervisorText } from "@/lib/supervisorText";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { bookingsRole } from "@/lib/bookings";
@@ -82,6 +82,15 @@ export default async function CallCenterBookingsPage({
             </span>
             {(shortcuts.length > 0 || role === "supervisor") && (
               <div className="flex flex-wrap items-center gap-2">
+                {role === "supervisor" && (
+                  <Link
+                    href={localePath(locale, `/bookings/${params.key}/stats`)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-primary-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-primary-600"
+                  >
+                    <TrendingUp className="h-4 w-4 flex-shrink-0" />
+                    {data.dict.admin.bookingsStats}
+                  </Link>
+                )}
                 {role === "supervisor" && (
                   <Link
                     href={localePath(locale, `/supervisor/${params.key}`)}

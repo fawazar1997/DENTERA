@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  TrendingUp,
   ArrowLeft,
   ArrowRight,
   BarChart3,
@@ -20,6 +21,7 @@ import { bookingsRole } from "@/lib/bookings";
 import { getSettings } from "@/lib/db";
 import { getDictionary } from "@/lib/dictionaries";
 import { supervisorText } from "@/lib/supervisorText";
+import { bookingStatsText } from "@/lib/bookingStatsText";
 import { documentsText } from "@/lib/documentsText";
 import { clinicSystems } from "@/lib/clinicSystems";
 import { SYSTEM_ICONS } from "@/components/SystemIcons";
@@ -61,6 +63,7 @@ export default async function SupervisorHomePage({ params }: { params: { locale:
   // The supervisor's own pages, as large cards.
   const cards: Card[] = [
     { href: `/bookings/${params.key}`, title: dict.admin.bookings, hint: t.bookingsHint, icon: CalendarCheck },
+    { href: `/bookings/${params.key}/stats`, title: bookingStatsText(locale).title, hint: bookingStatsText(locale).subtitle, icon: TrendingUp },
     { href: `/forms/${params.key}`, title: dict.admin.formsArchive, hint: t.formsHint, icon: FolderOpen },
     ...(COORDINATORS_PAUSED ? [] : [{ href: `/coordinators/${params.key}`, title: t.coordinatorsTitle, hint: t.coordinatorsHint, icon: BarChart3 }]),
     // When Control Panel → Supervisor link allows it.
