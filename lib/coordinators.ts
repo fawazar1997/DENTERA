@@ -2,7 +2,7 @@
 // with the doctor's monthly revenue target. Kept in the private store (ops/coordinators.json), so a
 // change also refreshes the cached dashboards.
 
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readPrivateFile, putPrivateFile } from "./privateBlob";
 import { readFirstSheet } from "./spreadsheet";
 import { partnerDoctor } from "./financeNames";
@@ -10,7 +10,8 @@ import type { Doctor } from "./types";
 
 export type CoordBranch = "abha" | "khamis" | "both";
 
-export type Coordinator = { id: string; name: string; active: boolean };
+/** `key`: her private link (/coordinators/<key>) to her own results only. */
+export type Coordinator = { id: string; name: string; active: boolean; key?: string };
 
 export type Assignment = {
   id: string;
@@ -45,6 +46,32 @@ export async function saveCoordinators(file: CoordinatorsFile): Promise<void> {
 }
 
 export const newCoordId = () => randomBytes(6).toString("base64url");
+export const newCoordinatorKey = () => randomBytes(24).toString("base64url");
+
+/** Gives a private link to every coordinator without one; true when something changed. */
+export function giveKeys(data: CoordinatorsFile): boolean {
+  let changed = false;
+  for (const c of data.coordinators)
+    if (!c.key) {
+      c.key = newCoordinatorKey();
+      changed = true;
+    }
+  return changed;
+}
+
+function sameKey(saved: string | undefined, key: string): boolean {
+  if (!saved || !key) return false;
+  const a = Buffer.from(saved);
+  const b = Buffer.from(key);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** The active coordinator whose private link this is (null: none). */
+export async function coordinatorByKey(key: string | undefined | null): Promise<Coordinator | null> {
+  if (!key || key.length < 20) return null;
+  const { coordinators } = await readCoordinators();
+  return coordinators.find((c) => c.active && sameKey(c.key, key)) ?? null;
+}
 export const isDay = (v: string | undefined): v is string => /^\d{4}-\d{2}-\d{2}$/.test(v ?? "") && !Number.isNaN(Date.parse(v!));
 
 /** The last day of a YYYY-MM month. */
@@ -140,7 +167,7 @@ export function applyDistribution(data: CoordinatorsFile, rows: ImportRow[], fro
       continue;
     }
     let coord = data.coordinators.find((c) => c.name.replace(/\s+/g, "") === r.coordinator.replace(/\s+/g, ""));
-    if (!coord) data.coordinators.push((coord = { id: newCoordId(), name: r.coordinator, active: true }));
+    if (!coord) data.coordinators.push((coord = { id: newCoordId(), name: r.coordinator, active: true, key: newCoordinatorKey() }));
     data.assignments = data.assignments
       .filter((a) => a.doctorId !== r.doctorId || a.from < from)
       .map((a) => (a.doctorId === r.doctorId && (!a.to || a.to >= from) ? { ...a, to: dayBefore(from) } : a));

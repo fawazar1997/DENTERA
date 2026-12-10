@@ -9,6 +9,7 @@ import { PrintButton } from "./PrintButton";
 const AR = {
   month: "الشهر",
   show: "عرض",
+  noData: "لا توجد أرقام لك في هذه الفترة: لم يُسنَد إليك أطباء فيها بعد.",
   noCoordinators: "لا توجد منسقات أو توزيع لهذا الشهر. يُضاف التوزيع من لوحة التحكم ← المنسقات ← التوزيع.",
   revenue: "إجمالي الإيراد ر.س",
   ofTarget: "من هدف",
@@ -81,6 +82,7 @@ type T = typeof AR;
 const EN: T = {
   month: "Month",
   show: "Show",
+  noData: "No figures for you in this period: no doctors were assigned to you in it yet.",
   noCoordinators: "No coordinators or assignments for this month. Assignments are added in the control panel → Coordinators → Assignments.",
   revenue: "Total revenue (SAR)",
   ofTarget: "of a target of",
@@ -193,6 +195,7 @@ export function CoordinatorsView({
   base,
   fixed = {},
   state,
+  single = false,
 }: {
   view?: View;
   compare?: View[];
@@ -202,6 +205,8 @@ export function CoordinatorsView({
   /** Query parameters every link keeps (e.g. the control panel's tab). */
   fixed?: Record<string, string>;
   state: CoordState;
+  /** One coordinator's own link: no list of coordinators, and "no data" instead of "set it up". */
+  single?: boolean;
 }) {
   const t = locale === "ar" ? AR : EN;
   const href = (q: Partial<CoordState>) => {
@@ -302,10 +307,10 @@ export function CoordinatorsView({
         </p>
       )}
       {!list.size ? (
-        <p className="card px-4 py-8 text-center text-ink-500">{t.noCoordinators}</p>
+        <p className="card px-4 py-8 text-center text-ink-500">{single ? t.noData : t.noCoordinators}</p>
       ) : (
         <>
-          <nav className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-card print:hidden">
+          <nav className={`${single ? "hidden" : "flex"} max-w-full gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-card print:hidden`}>
             {[...list.entries(), ["all", t.all] as [string, string]].map(([id, name]) => (
               <Link
                 key={id}

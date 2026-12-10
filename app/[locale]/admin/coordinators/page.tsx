@@ -1,17 +1,19 @@
 import { COORDINATORS_PAUSED } from "@/lib/features";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, FileSpreadsheet, Plus, UserPlus } from "lucide-react";
+import { headers } from "next/headers";
+import { AlertTriangle, CheckCircle2, FileSpreadsheet, Link2, Plus, UserPlus } from "lucide-react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { requireAdminPage } from "@/lib/adminSession";
 import { getDoctors } from "@/lib/db";
 import { riyadhDate } from "@/lib/financeMetrics";
 import { loadCoordinatorsView } from "@/lib/financeCache";
-import { overlaps, readCoordinators, spanInMonth, type Assignment } from "@/lib/coordinators";
-import { deleteAssignmentAction, importDistributionAction, saveAssignmentAction, saveCoordinatorAction } from "@/lib/coordinatorActions";
+import { giveKeys, overlaps, readCoordinators, saveCoordinators, spanInMonth, type Assignment } from "@/lib/coordinators";
+import { coordinatorLinkAction, deleteAssignmentAction, importDistributionAction, saveAssignmentAction, saveCoordinatorAction } from "@/lib/coordinatorActions";
 import { CoordinatorsView, coordState } from "@/components/coordinators/CoordinatorsView";
 import { ActiveTabIntoView } from "@/components/finance/ActiveTabIntoView";
 import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
 import { SubmitButton } from "@/components/admin/SubmitButton";
+import { CopyField } from "@/components/admin/CopyField";
 
 export const dynamic = "force-dynamic";
 
@@ -58,8 +60,8 @@ export default async function CoordinatorsPage({ params, searchParams }: { param
           )}
           <p className="mt-1 max-w-3xl text-ink-500">
             {ar
-              ? "أداء أطباء كل منسقة حجوزات شهريًا: المواعيد والحضور، والمبيعات مقابل الهدف، وخطط العلاج، والمرضى الجدد — حسب توزيع الأطباء على المنسقات في كل فترة. تظهر اللوحة نفسها في رابط المشرف."
-              : "Each booking coordinator's doctors, month by month: appointments and attendance, sales against target, treatment plans and new patients — by who followed which doctor in each period. The same dashboard is in the supervisor link."}
+              ? "أداء أطباء كل منسقة حجوزات شهريًا: المواعيد والحضور، والمبيعات مقابل الهدف، وخطط العلاج، والمرضى الجدد — حسب توزيع الأطباء على المنسقات في كل فترة. تظهر اللوحة نفسها في رابط المشرف، وكل منسقة ترى أرقامها فقط في رابطها الخاص (تبويب التوزيع ← روابط المنسقات)."
+              : "Each booking coordinator's doctors, month by month: appointments and attendance, sales against target, treatment plans and new patients — by who followed which doctor in each period. The same dashboard is in the supervisor link, and each coordinator sees only her own figures in her private link (Assignments → Coordinators' links)."}
           </p>
         </div>
         <nav className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-card">
@@ -109,6 +111,12 @@ async function PerfTab({ locale, searchParams, base }: { locale: Locale; searchP
 async function AssignTab({ locale, searchParams, month }: { locale: Locale; searchParams: Search; month: string }) {
   const ar = locale === "ar";
   const [data, doctors] = await Promise.all([readCoordinators(), getDoctors()]);
+  // Coordinators added before private links existed get theirs here, once.
+  if (giveKeys(data)) await saveCoordinators(data);
+  const h = headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  const linkOf = (key: string) => `${proto}://${host}${localePath(locale, `/coordinators/${key}`)}`;
   const docName = new Map(doctors.map((d) => [d.id, ar ? d.nameAr : d.nameEn]));
   const coordName = new Map(data.coordinators.map((c) => [c.id, c.name]));
   const clash = overlaps(data.assignments);
@@ -119,8 +127,8 @@ async function AssignTab({ locale, searchParams, month }: { locale: Locale; sear
   const branchName = (b: string) => (b === "both" ? (ar ? "الفرعين" : "Both") : b === "khamis" ? (ar ? "خميس مشيط" : "Khamis") : ar ? "أبها" : "Abha");
   const dmy = (d?: string) => (d ? `⁦${d.split("-").reverse().join("-")}⁩` : ar ? "مستمر" : "ongoing");
   const notes: Record<string, string> = ar
-    ? { coordinator: "تم حفظ المنسقة.", assignment: "تم حفظ التوزيع.", deleted: "تم الحذف.", import: "تم استيراد التوزيع." }
-    : { coordinator: "Coordinator saved.", assignment: "Assignment saved.", deleted: "Deleted.", import: "Distribution imported." };
+    ? { coordinator: "تم حفظ المنسقة.", assignment: "تم حفظ التوزيع.", deleted: "تم الحذف.", import: "تم استيراد التوزيع.", link: "تم إنشاء رابط جديد، والرابط السابق لم يعد يعمل." }
+    : { coordinator: "Coordinator saved.", assignment: "Assignment saved.", deleted: "Deleted.", import: "Distribution imported.", link: "New link created; the old one no longer works." };
   const errors: Record<string, string> = ar
     ? { fields: "أكمل الحقول: المنسقة والطبيب وتاريخ البداية (والنهاية بعدها).", format: "تعذّرت قراءة الملف: الأعمدة المنسقة، الطبيب، الفرع، التارجت." }
     : { fields: "Fill in the coordinator, doctor and start date (and an end after it).", format: "The file couldn't be read: columns coordinator, doctor, branch, target." };
@@ -254,6 +262,44 @@ async function AssignTab({ locale, searchParams, month }: { locale: Locale; sear
           </form>
         </section>
       </div>
+
+      {data.coordinators.length > 0 && (
+        <section className="card p-5" id="links">
+          <h2 className="flex items-center gap-2 font-bold text-ink-900">
+            <Link2 className="h-5 w-5 text-primary-600" />
+            {ar ? "روابط المنسقات" : "Coordinators' links"}
+          </h2>
+          <p className="mt-1 text-sm text-ink-500">
+            {ar
+              ? "لكل منسقة رابط خاص يفتح لوحة الأداء بأرقامها ونتائجها فقط (أطباؤها، المبيعات مقابل الهدف، المواعيد، خطط العلاج)، دون تسجيل دخول ودون أرقام غيرها. يُنشأ الرابط تلقائياً عند إضافة المنسقة، ويتوقف إذا أُلغي تفعيلها أو أُنشئ لها رابط جديد."
+              : "Each coordinator has a private link to the performance dashboard with only her own figures (her doctors, sales against target, appointments, treatment plans), with no login and nobody else's numbers. It's created when she's added, and stops working if she's deactivated or given a new link."}
+          </p>
+          <ul className="mt-4 grid gap-3 lg:grid-cols-2">
+            {data.coordinators.map((c) => (
+              <li key={c.id} className="min-w-0 rounded-xl p-3 ring-1 ring-ink-100">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate font-bold text-ink-900">{c.name}</span>
+                  {!c.active && <span className="rounded-full bg-ink-50 px-2 py-0.5 text-[11px] font-bold text-ink-600">{ar ? "غير فعّالة — الرابط متوقف" : "Inactive — link off"}</span>}
+                </div>
+                {c.active && c.key && (
+                  <div className="mt-2">
+                    <CopyField value={linkOf(c.key)} copyLabel={ar ? "نسخ" : "Copy"} copiedLabel={ar ? "تم النسخ" : "Copied"} />
+                  </div>
+                )}
+                <form action={coordinatorLinkAction} className="mt-2">
+                  <input type="hidden" name="locale" value={locale} />
+                  <input type="hidden" name="id" value={c.id} />
+                  <ConfirmSubmit
+                    label={ar ? "إنشاء رابط جديد" : "New link"}
+                    confirmText={ar ? `إنشاء رابط جديد لـ${c.name}؟ الرابط الحالي سيتوقف.` : `Create a new link for ${c.name}? The current one will stop working.`}
+                    className="text-xs font-bold text-accent-800 underline"
+                  />
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <details className="card p-5" open={data.assignments.length === 0}>
         <summary className="flex cursor-pointer list-none items-center gap-2 font-bold text-primary-800">

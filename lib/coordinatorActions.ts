@@ -12,6 +12,7 @@ import {
   applyDistribution,
   isDay,
   newCoordId,
+  newCoordinatorKey,
   parseDistribution,
   readCoordinators,
   saveCoordinators,
@@ -56,11 +57,24 @@ export async function saveCoordinatorAction(f: FormData) {
   if (existing) {
     existing.name = name;
     existing.active = f.get("active") === "on";
-  } else data.coordinators.push({ id: newCoordId(), name, active: true });
+  } else data.coordinators.push({ id: newCoordId(), name, active: true, key: newCoordinatorKey() });
   await saveCoordinators(data);
   await logActivity(user, SECTION, existing ? "update" : "create", name);
   done();
   back(f, "saved=coordinator");
+}
+
+/** A new private link for a coordinator (the old one stops working). */
+export async function coordinatorLinkAction(f: FormData) {
+  const user = await requireCoordinators();
+  const data = await readCoordinators();
+  const coord = data.coordinators.find((c) => c.id === str(f, "id"));
+  if (!coord) back(f, "error=fields");
+  coord.key = newCoordinatorKey();
+  await saveCoordinators(data);
+  await logActivity(user, SECTION, "link", coord.name);
+  done();
+  back(f, "saved=link");
 }
 
 export async function saveAssignmentAction(f: FormData) {
