@@ -60,6 +60,11 @@ const BLOCKS = new Set([
   "stampBlock",
   "pageBreak",
 ]);
+/**
+ * What a list item or a table cell may hold: what the editor allows there (any block but a page
+ * break), so nothing typed in one (a signature row, a table, a stamp) is dropped on save.
+ */
+const NESTED = new Set([...BLOCKS].filter((b) => b !== "pageBreak"));
 const MARKS = new Set(["bold", "italic", "underline"]);
 const AUTO = new Set(["today", "ref", "title", "signer"]);
 
@@ -131,8 +136,10 @@ export function sanitizeDocContent(input: unknown): DocNode | null {
       case "orderedList": {
         const items = (Array.isArray(node.content) ? node.content : []).flatMap((item) => {
           if (++count > MAX_NODES || item?.type !== "listItem") return [];
-          const content = blocks(item.content, depth + 1, new Set(["paragraph", "bulletList", "orderedList"]));
-          return content.length ? [{ type: "listItem", content }] : [];
+          const content = blocks(item.content, depth + 1, NESTED);
+          if (!content.length) return [];
+          // The editor's list item starts with a paragraph.
+          return [{ type: "listItem", content: content[0].type === "paragraph" ? content : [{ type: "paragraph" }, ...content] }];
         });
         if (!items.length) return null;
         const attrs = node.type === "orderedList" ? { start: Math.max(1, Math.min(999, Math.floor(Number(a.start) || 1))) } : undefined;
@@ -144,7 +151,7 @@ export function sanitizeDocContent(input: unknown): DocNode | null {
           const cells = (Array.isArray(row.content) ? row.content : []).slice(0, 12).flatMap((cell) => {
             if (++count > MAX_NODES || (cell?.type !== "tableCell" && cell?.type !== "tableHeader")) return [];
             const ca = cell.attrs ?? {};
-            const content = blocks(cell.content, depth + 1, new Set(["paragraph", "heading", "bulletList", "orderedList", "signatureBlock", "stampBlock"]));
+            const content = blocks(cell.content, depth + 1, NESTED);
             const colwidth = Array.isArray(ca.colwidth) ? ca.colwidth.slice(0, 12).map((w: unknown) => Math.max(20, Math.min(2000, Math.round(Number(w) || 0)))) : null;
             return [
               {
