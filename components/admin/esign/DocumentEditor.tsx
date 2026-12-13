@@ -13,6 +13,7 @@ import TableCell from "@tiptap/extension-table-cell";
 import TableHeader from "@tiptap/extension-table-header";
 import { NodeSelection } from "@tiptap/pm/state";
 import {
+  FileClock,
   AlignCenter,
   AlignJustify,
   AlignLeft,
@@ -97,7 +98,8 @@ export function DocumentEditor({
   const [preview, setPreview] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<false | "template" | "draft">(false);
+  const [isDraft, setIsDraft] = useState(Boolean(template.draft));
   const [error, setError] = useState("");
   const [usage, setUsage] = useState<Record<string, number>>({});
   const [sigCount, setSigCount] = useState<Record<string, number>>({});
@@ -245,7 +247,7 @@ export function DocumentEditor({
     editor.chain().focus().insertContent({ type: "table", attrs: { borderless: true }, content: [{ type: "tableRow", content: cells }] }).run();
   }
 
-  async function save() {
+  async function save(draft = false) {
     if (!editor) return;
     setError("");
     if (steps.some((s) => !s.role.trim())) return setError(t.errSteps);
@@ -258,6 +260,7 @@ export function DocumentEditor({
       settings,
       // A plain copy: the editor's node attributes have no prototype, which server actions refuse.
       content: JSON.parse(JSON.stringify(editor.getJSON())),
+      draft,
     }).catch(() => ({ ok: false as const, error: "content" as const, detail: undefined }));
     setSaving(false);
     if (!result.ok) {
@@ -276,7 +279,8 @@ export function DocumentEditor({
       return;
     }
     setDirty(false);
-    setSaved(true);
+    setSaved(draft ? "draft" : "template");
+    setIsDraft(draft);
     router.refresh();
   }
 
@@ -317,9 +321,13 @@ export function DocumentEditor({
             <input value={name} onChange={(e) => (setName(e.target.value), touch())} className="input" />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={save} disabled={saving || !editor} className="btn-primary">
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : saved ? <Check className="h-4 w-4" /> : null}
-              {saved ? t.saved : t.saveTemplate}
+            <button type="button" onClick={() => save()} disabled={saving || !editor} className="btn-primary">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : saved === "template" ? <Check className="h-4 w-4" /> : null}
+              {saved === "template" ? t.saved : t.saveTemplate}
+            </button>
+            <button type="button" onClick={() => save(true)} disabled={saving || !editor} className="btn-outline">
+              {saved === "draft" ? <Check className="h-4 w-4" /> : <FileClock className="h-4 w-4" />}
+              {saved === "draft" ? t.savedDraft : t.saveDraft}
             </button>
             <button type="button" onClick={() => setPreview((p) => !p)} className="btn-outline">
               {preview ? <Pencil className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -327,6 +335,7 @@ export function DocumentEditor({
             </button>
           </div>
           {dirty && <p className="text-xs font-bold text-accent-800">{t.unsaved}</p>}
+          {isDraft && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">{t.draftHint}</p>}
           {!ready && <p className="rounded-lg bg-accent-50 px-3 py-2 text-xs text-ink-700">{t.notReadyHint}</p>}
           {error && (
             <p role="alert" className="text-sm font-bold text-accent-800">

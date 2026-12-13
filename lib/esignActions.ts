@@ -623,7 +623,11 @@ export type SaveDocumentResult =
   | { ok: true }
   | { ok: false; error: "name" | "steps" | "content" | "variables" | "signatures"; detail?: string };
 
-/** Saves a document template: its procedure, variables, page setup and content. */
+/**
+ * Saves a document template: its procedure, variables, page setup and content. As a draft, the
+ * completeness checks (steps, variables, a signature box per step) are skipped and the template
+ * can't be sent until it is saved again in full.
+ */
 export async function saveDocumentTemplateAction(input: {
   id: string;
   name: string;
@@ -631,23 +635,27 @@ export async function saveDocumentTemplateAction(input: {
   variables: EsignVariable[];
   settings: EsignDocSettings;
   content: unknown;
+  draft?: boolean;
 }): Promise<SaveDocumentResult> {
   const user = await requireAdmin();
+  const draft = input.draft === true;
   const name = clean(input.name, 120);
   if (!name) return { ok: false, error: "name" };
   const steps = cleanSteps(input.steps);
-  if (!steps.length || steps.some((s) => !s.role)) return { ok: false, error: "steps" };
+  if ((!draft && !steps.length) || steps.some((s) => !s.role)) return { ok: false, error: "steps" };
   const content = sanitizeDocContent(input.content);
   const json = content ? JSON.stringify(content) : "";
   if (!content || json.length > MAX_DOC_CONTENT_BYTES) return { ok: false, error: "content" };
   const variables = cleanVariables(input.variables);
-  const missing = docVariableNames(content).find((n) => !variables.some((v) => v.name === n));
-  if (missing) return { ok: false, error: "variables", detail: missing };
-  const stepIds = new Set(steps.map((s) => s.id));
-  if (docStepRefs(content).some((id) => !stepIds.has(id))) return { ok: false, error: "steps" };
   const signatureSteps = docSignatureSteps(content);
-  const unsigned = steps.find((s) => !signatureSteps.includes(s.id));
-  if (unsigned) return { ok: false, error: "signatures", detail: unsigned.role };
+  if (!draft) {
+    const missing = docVariableNames(content).find((n) => !variables.some((v) => v.name === n));
+    if (missing) return { ok: false, error: "variables", detail: missing };
+    const stepIds = new Set(steps.map((s) => s.id));
+    if (docStepRefs(content).some((id) => !stepIds.has(id))) return { ok: false, error: "steps" };
+    const unsigned = steps.find((s) => !signatureSteps.includes(s.id));
+    if (unsigned) return { ok: false, error: "signatures", detail: unsigned.role };
+  }
   const raw = input.settings ?? DEFAULT_DOC_SETTINGS;
   const background = raw.background === "official" || raw.background === "dentera" || raw.background === "none" ? raw.background : docBackground(raw);
   const settings: EsignDocSettings = {
@@ -664,7 +672,8 @@ export async function saveDocumentTemplateAction(input: {
     const index = file.templates.findIndex((t) => t.id === input.id);
     if (index === -1) return { next: null, result: false };
     const templates = [...file.templates];
-    templates[index] = { ...templates[index], name, steps, variables, settings, signatureSteps, updatedAt: new Date().toISOString() };
+    // (undefined: not stored, so saving in full clears the draft.)
+    templates[index] = { ...templates[index], name, steps, variables, settings, signatureSteps, draft: draft || undefined, updatedAt: new Date().toISOString() };
     return { next: { ...file, templates }, result: true };
   });
   if (!ok) return { ok: false, error: "content" };
@@ -702,7 +711,7 @@ export async function createPackageAction(
   if ((await driveHealth()) !== "ok") return { ok: false, error: "drive" };
   const template = store.templates.find((t) => t.id === input.templateId);
   const title = clean(input.title, 120);
-  if (!template || !title || !template.steps.length) return { ok: false, error: "fields" };
+  if (!template || template.draft || !title || !template.steps.length) return { ok: false, error: "fields" };
   const copies = Array.isArray(input.copies) ? input.copies.slice(0, 200) : [];
   if (!copies.length) return { ok: false, error: "fields" };
 

@@ -665,7 +665,11 @@ function TemplatesTab({
                       </p>
                     )}
                   </div>
-                  {!ready && <span className="rounded-full bg-accent-100 px-2.5 py-1 text-xs font-bold text-accent-800">{t.notReady}</span>}
+                  {tpl.draft ? (
+                    <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-200">{t.draft}</span>
+                  ) : (
+                    !ready && <span className="rounded-full bg-accent-100 px-2.5 py-1 text-xs font-bold text-accent-800">{t.notReady}</span>
+                  )}
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <Link href={localePath(locale, `/admin/esign?template=${tpl.id}`)} className="inline-flex items-center gap-1.5 rounded-full bg-ink-900 px-3 py-1.5 text-xs font-bold text-white">

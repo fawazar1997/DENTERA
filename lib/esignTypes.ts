@@ -99,6 +99,8 @@ export type EsignTemplate = {
   settings?: EsignDocSettings;
   /** document: the steps that have a signature block (checked when saved). */
   signatureSteps?: string[];
+  /** document: saved as a draft (the checks skipped); can't be sent until saved as a template. */
+  draft?: boolean;
   /** The PDF in Drive («القوالب»); empty for a document template. */
   driveFileId: string;
   fileName: string;
@@ -223,7 +225,7 @@ export function copyFields(template: Pick<EsignTemplate, "type" | "fields">, doc
 
 /** A template can be used once every step has somewhere to sign. */
 export function templateReady(template: EsignTemplate): boolean {
-  if (!template.steps.length) return false;
+  if (!template.steps.length || template.draft) return false;
   if (template.type === "document") return template.steps.every((s) => template.signatureSteps?.includes(s.id));
   return template.steps.every((s) => template.fields.some((f) => f.kind === "signature" && f.stepId === s.id));
 }
