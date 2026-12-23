@@ -253,13 +253,14 @@ export function SehhaBoard({
                 <tr>
                   {[
                     ...(tab === "all" ? [t.col.tab] : []),
+                    t.col.fileNo,
                     t.col.patientName,
                     t.col.nationalId,
                     t.col.doctor,
                     t.col.leave,
                     t.col.status,
                   ].map((h) => (
-                    <th key={h} className="whitespace-nowrap px-3 py-2.5 text-start font-bold">
+                    <th key={h} className="whitespace-nowrap px-2 py-2.5 xl:px-3 text-start font-bold">
                       {h}
                     </th>
                   ))}
@@ -268,23 +269,24 @@ export function SehhaBoard({
               <tbody className="divide-y divide-ink-50">
                 {results.slice(0, limit).map((r) => (
                   <tr key={r.id} onClick={() => setOpen(r.id)} className="cursor-pointer hover:bg-primary-50/40">
-                    {tab === "all" && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-ink-500">{t.tabs[r.tab]}</td>}
-                    <td className="px-3 py-2.5 font-semibold text-ink-900">
+                    {tab === "all" && <td className="whitespace-nowrap px-2 py-2.5 xl:px-3 text-xs text-ink-500">{t.tabs[r.tab]}</td>}
+                    <td className="whitespace-nowrap px-2 py-2.5 xl:px-3 tabular-nums">{r.fileNo ?? "—"}</td>
+                    <td className="px-2 py-2.5 xl:px-3 font-semibold text-ink-900">
                       <button type="button" className="text-start hover:text-primary-700 hover:underline">
                         {r.patientName}
                       </button>
                     </td>
-                    <td className="px-3 py-2.5 tabular-nums">
+                    <td className="px-2 py-2.5 xl:px-3 tabular-nums">
                       <bdi>
                         <Id r={r} />
                       </bdi>
                     </td>
-                    <td className="px-3 py-2.5">{r.doctor}</td>
-                    <td className="px-3 py-2.5">
+                    <td className="px-2 py-2.5 xl:px-3">{r.doctor}</td>
+                    <td className="px-2 py-2.5 xl:px-3">
                       <Leave r={r} t={t} />
                       <span className="block text-[11px] text-ink-500">{t.kinds[r.kind]}</span>
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td className="px-2 py-2.5 xl:px-3">
                       <QuickStatus
                         r={r}
                         staff={!manage}
@@ -317,6 +319,7 @@ export function SehhaBoard({
                     <span dir="ltr">
                       <Id r={r} />
                     </span>
+                    {r.fileNo && ` · ${t.col.fileNo} ${r.fileNo}`}
                   </p>
                 </button>
               </li>
@@ -403,7 +406,7 @@ function QuickStatus({
         if (!result.ok) setChosen(null);
         onDone(result.ok);
       }}
-      className={`cursor-pointer rounded-full border-0 py-1 pe-7 ps-2.5 text-xs font-bold focus:ring-2 focus:ring-primary-300 disabled:opacity-50 ${STATUS_STYLE[shown]}`}
+      className={`max-w-full cursor-pointer rounded-full border-0 py-1 pe-6 ps-2.5 text-xs font-bold focus:ring-2 focus:ring-primary-300 disabled:opacity-50 ${STATUS_STYLE[shown]}`}
     >
       {choices(r, staff).map((s) => (
         <option key={s} value={s} className="bg-white text-ink-900">
