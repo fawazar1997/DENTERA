@@ -27,7 +27,8 @@ export const STATUS_STYLE: Record<SehhaStatus, string> = {
   new: "bg-primary-500 text-white",
   doctor: "bg-amber-100 text-amber-900",
   fix: "bg-accent-100 text-accent-800",
-  issued: "bg-ink-900 text-white",
+  uploaded: "bg-primary-100 text-primary-800",
+  issued: "bg-emerald-600 text-white",
   rejected: "bg-ink-100 text-ink-600",
   archived: "bg-white text-ink-500 ring-1 ring-ink-200",
 };
@@ -296,7 +297,11 @@ export function SehhaBoard({
                       </span>
                     </td>
                     <td className="px-3 py-2.5">
-                      <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_STYLE[r.status]}`}>{t.statuses[r.status]}</span>
+                      {manage ? (
+                        <QuickStatus r={r} linkKey={linkKey} t={t} onDone={(ok) => (ok ? saved(t.saved) : setFlash(t.errors.server))} />
+                      ) : (
+                        <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_STYLE[r.status]}`}>{t.statuses[r.status]}</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -366,6 +371,32 @@ export function SehhaBoard({
         />
       )}
     </div>
+  );
+}
+
+/** The status in the table, changed in place (supervisor / control panel). */
+function QuickStatus({ r, linkKey, t, onDone }: { r: SehhaRequest; linkKey?: string; t: SehhaText; onDone: (ok: boolean) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <select
+      value={r.status}
+      disabled={busy}
+      aria-label={`${t.changeStatus}: ${r.patientName}`}
+      onClick={(e) => e.stopPropagation()}
+      onChange={async (e) => {
+        setBusy(true);
+        const result = await setSehhaStatusAction({ key: linkKey, id: r.id, status: e.target.value, by: store.get(NAME_KEY) }).catch(() => ({ ok: false }));
+        setBusy(false);
+        onDone(result.ok);
+      }}
+      className={`cursor-pointer rounded-full border-0 py-1 pe-7 ps-2.5 text-xs font-bold focus:ring-2 focus:ring-primary-300 disabled:opacity-50 ${STATUS_STYLE[r.status]}`}
+    >
+      {SEHHA_STATUSES.filter((s) => s !== "archived" || r.importKey).map((s) => (
+        <option key={s} value={s} className="bg-white text-ink-900">
+          {t.statuses[s]}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -620,6 +651,7 @@ function Details({
 }) {
   const manage = role !== "staff";
   const [status, setStatus] = useState<SehhaStatus>(r.status);
+  useEffect(() => setStatus(r.status), [r.status]);
   const [note, setNote] = useState("");
   const [by, setBy] = useState("");
   const [busy, setBusy] = useState(false);
@@ -698,7 +730,7 @@ function Details({
             <label className="block">
               <span className="label">{t.changeStatus}</span>
               <select value={status} onChange={(e) => setStatus(e.target.value as SehhaStatus)} className="input">
-                {SEHHA_STATUSES.map((s) => (
+                {SEHHA_STATUSES.filter((s) => s !== "archived" || r.importKey).map((s) => (
                   <option key={s} value={s}>
                     {t.statuses[s]}
                   </option>

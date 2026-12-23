@@ -8,8 +8,11 @@ export type SehhaTab = (typeof SEHHA_TABS)[number];
 export const SEHHA_KINDS = ["leave", "visit"] as const;
 export type SehhaKind = (typeof SEHHA_KINDS)[number];
 
-/** archived: a record imported from the old spreadsheet. */
-export const SEHHA_STATUSES = ["new", "doctor", "fix", "issued", "rejected", "archived"] as const;
+/**
+ * In the order a request goes through: new, waiting for the doctor or sent back for a fix, uploaded
+ * to the Sehha platform, then completed (issued). archived: imported from the old spreadsheet.
+ */
+export const SEHHA_STATUSES = ["new", "doctor", "fix", "uploaded", "issued", "rejected", "archived"] as const;
 export type SehhaStatus = (typeof SEHHA_STATUSES)[number];
 /** Statuses where whoever entered the request may still change it. */
 export const SEHHA_EDITABLE: SehhaStatus[] = ["new", "fix"];
