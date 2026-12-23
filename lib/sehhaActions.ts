@@ -23,7 +23,8 @@ import {
   type SehhaStatus,
 } from "./sehha";
 import { randomBytes } from "node:crypto";
-import { readAllSheets } from "./spreadsheet";
+import { parseCsv, readAllSheets } from "./spreadsheet";
+import { correctFromCsv } from "./sehhaCsv";
 import { importSheets } from "./sehhaImport";
 
 // Control Panel → طلبات منصة صحة, the supervisor's link and the staff link.
@@ -185,9 +186,22 @@ export async function importSehhaAction(form: FormData) {
   const user = await requireSehhaAdmin();
   const file = form.get("file");
   if (!(file instanceof File) || !file.size || file.size > 8 * 1024 * 1024) adminBack(form, "error=file");
+  const at = new Date().toISOString();
+  // One sheet as CSV: a correction of what is imported (the ID numbers Excel cut).
+  if (/\.csv$/i.test((file as File).name)) {
+    const rows = parseCsv(await (file as File).text());
+    const corrected = await changeSehha((data) => {
+      const result = correctFromCsv(data.requests, rows, (file as File).name, at, newSehhaId);
+      return { next: result && (result.fixed || result.added) ? { requests: result.requests } : null, result: result && { tab: result.tab, fixed: result.fixed, added: result.added, left: result.left } };
+    });
+    if (!corrected) adminBack(form, "error=csv");
+    await logActivity(user, SECTION, "import", `CSV: ${corrected!.fixed} + ${corrected!.added}`);
+    done();
+    adminBack(form, new URLSearchParams({ csv: corrected!.tab, fixed: String(corrected!.fixed), added: String(corrected!.added), left: String(corrected!.left) }).toString());
+  }
   let parsed: ReturnType<typeof importSheets>;
   try {
-    parsed = importSheets(readAllSheets(new Uint8Array(await (file as File).arrayBuffer())), new Date().toISOString());
+    parsed = importSheets(readAllSheets(new Uint8Array(await (file as File).arrayBuffer())), at);
   } catch {
     adminBack(form, "error=file");
   }
@@ -201,7 +215,14 @@ export async function importSehhaAction(form: FormData) {
       if (!now) return old;
       read.delete(old.importKey!);
       if (old.status !== "archived" || old.history.length) return old;
-      const next = { id: old.id, ...now };
+      const next: SehhaRequest = { id: old.id, ...now };
+      // An ID number corrected since (from the CSV) isn't damaged again by the Excel file.
+      if (!next.nationalId && old.nationalId) {
+        next.nationalId = old.nationalId;
+        const { nationalId: _, ...raw } = next.raw ?? {};
+        next.raw = raw;
+        if (!Object.keys(raw).length) delete next.raw;
+      }
       if (JSON.stringify(next) !== JSON.stringify(old)) updated += 1;
       return next;
     });

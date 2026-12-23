@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, FileSpreadsheet, Link2, Shie
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { requireAdminPage } from "@/lib/adminSession";
 import { getDoctors, getSettings } from "@/lib/db";
-import { readSehha } from "@/lib/sehha";
+import { readSehha, type SehhaTab } from "@/lib/sehha";
 import { sehhaText } from "@/lib/sehhaText";
 import { deleteImportedSehhaAction, generateSehhaKeyAction, importSehhaAction, setSehhaOldAction } from "@/lib/sehhaActions";
 import { supervisorText } from "@/lib/supervisorText";
@@ -50,6 +50,14 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
             : `Added ${n(searchParams.imported)} records and refreshed ${n(searchParams.updated)} imported before. ${n(searchParams.guessed)} leave dates weren't written in full and were estimated (≈); ${n(searchParams.partial)} records have cells that couldn't be read, kept as written.`}
         </p>
       )}
+      {searchParams.csv !== undefined && (
+        <p role="status" className="mt-4 rounded-lg bg-primary-100 px-4 py-2.5 text-sm font-bold text-ink-900">
+          {t.tabs[searchParams.csv as SehhaTab]}:{" "}
+          {ar
+            ? `صُحّح ${n(searchParams.fixed)} رقم هوية، وأُضيف ${n(searchParams.added)} سجل جديد، وبقي ${n(searchParams.left)} رقم هوية لم يُقرأ.`
+            : `${n(searchParams.fixed)} ID numbers corrected, ${n(searchParams.added)} new records added, ${n(searchParams.left)} ID numbers still unread.`}
+        </p>
+      )}
       {searchParams.removed !== undefined && (
         <p role="status" className="mt-4 rounded-lg bg-primary-100 px-4 py-2.5 text-sm font-bold text-ink-900">
           {ar ? `حُذف ${n(searchParams.removed)} سجلًا مستوردًا.` : `Removed ${n(searchParams.removed)} imported records.`}
@@ -58,7 +66,11 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
       {searchParams.error && (
         <p role="alert" className="mt-4 flex items-center gap-2 rounded-lg bg-accent-100 px-4 py-2.5 text-sm font-bold text-ink-900">
           <AlertTriangle className="h-4 w-4" />
-          {ar ? "تعذّرت قراءة الملف: ارفع ملف Excel (.xlsx) فيه أوراق الأدوار وعمود «اسم المريض»." : "The file couldn't be read: upload an Excel file (.xlsx) with the floors' sheets and a «اسم المريض» column."}
+          {searchParams.error === "csv"
+            ? ar
+              ? "لم يُعرف دور ملف CSV هذا: ارفع ورقة دور أو فرع كاملة من الملف، ومعها صف العناوين."
+              : "Couldn't tell which floor this CSV is: upload a whole floor or branch sheet with its header row."
+            : ar ? "تعذّرت قراءة الملف: ارفع ملف Excel (.xlsx) فيه أوراق الأدوار وعمود «اسم المريض»." : "The file couldn't be read: upload an Excel file (.xlsx) with the floors' sheets and a «اسم المريض» column."}
         </p>
       )}
 
@@ -122,12 +134,12 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
         </h2>
         <p className="mt-1 max-w-3xl text-sm text-ink-500">
           {ar
-            ? "ارفع ملف «بيانات المراجعين لمنصة صحة» (Excel): تُقرأ كل أوراقه (الدور الثالث والرابع والخامس وفرع الخميس) وتُضاف بحالة «سجل سابق». التواريخ الهجرية والميلادية وأرقام Excel تُحوَّل تلقائيًا، والتواريخ الناقصة (مثل «23» فقط) تُقدَّر من ترتيب الصفوف وتظهر بعلامة ≈ مع ما كُتب، وما لا يُقرأ يبقى كما كُتب. استيراد الملف مرة ثانية لا يكرر السجلات، بل يحدّث ما لم يعدّله أحد."
-            : "Upload the «بيانات المراجعين لمنصة صحة» Excel file: all its sheets (3rd, 4th, 5th floor, Khamis) are read and added as «Old record». Hijri, Gregorian and Excel dates are converted; incomplete dates (just «23») are estimated from the rows around them and shown with ≈ and what was written; what can't be read is kept as written. Importing the file again doesn't duplicate records: it refreshes the ones nobody changed."}
+            ? "ارفع ملف «بيانات المراجعين لمنصة صحة» (Excel): تُقرأ كل أوراقه (الدور الثالث والرابع والخامس وفرع الخميس) وتُضاف بحالة «سجل سابق». التواريخ الهجرية والميلادية وأرقام Excel تُحوَّل تلقائيًا، والتواريخ الناقصة (مثل «23» فقط) تُقدَّر من ترتيب الصفوف وتظهر بعلامة ≈ مع ما كُتب، وما لا يُقرأ يبقى كما كُتب. استيراد الملف مرة ثانية لا يكرر السجلات، بل يحدّث ما لم يعدّله أحد. ولتصحيح أرقام الهويات التي أتلفها Excel ارفع كل ورقة بصيغة CSV: تُصحَّح الأرقام في السجلات نفسها، ولا يُضاف إلا الصفوف الجديدة."
+            : "Upload the «بيانات المراجعين لمنصة صحة» Excel file: all its sheets (3rd, 4th, 5th floor, Khamis) are read and added as «Old record». Hijri, Gregorian and Excel dates are converted; incomplete dates (just «23») are estimated from the rows around them and shown with ≈ and what was written; what can't be read is kept as written. Importing the file again doesn't duplicate records: it refreshes the ones nobody changed. To correct the ID numbers Excel cut, upload each sheet as CSV: the numbers are fixed in the same records, and only new rows are added."}
         </p>
         <form action={importSehhaAction} className="mt-4 flex flex-wrap items-end gap-2">
           <input type="hidden" name="locale" value={locale} />
-          <input type="file" name="file" required accept=".xlsx" className="input min-w-0 max-w-sm flex-1 text-xs" />
+          <input type="file" name="file" required accept=".xlsx,.csv" className="input min-w-0 max-w-sm flex-1 text-xs" />
           <ConfirmSubmit label={ar ? "استيراد" : "Import"} confirmText={ar ? "استيراد سجلات الملف؟" : "Import the file's records?"} className="btn-primary" />
         </form>
         {imported > 0 && (
