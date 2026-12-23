@@ -246,23 +246,17 @@ export function SehhaBoard({
         <p className="card px-4 py-10 text-center text-ink-500">{t.empty}</p>
       ) : (
         <>
-          {/* Wide screens: the spreadsheet's columns. */}
+          {/* Wide screens: the essentials and the status; the rest opens with the row. */}
           <div className="card hidden overflow-x-auto lg:block">
-            <table className="w-full min-w-[78rem] text-start text-sm">
+            <table className="w-full text-start text-sm">
               <thead className="bg-ink-50 text-xs text-ink-600">
                 <tr>
                   {[
                     ...(tab === "all" ? [t.col.tab] : []),
-                    t.col.entryDate,
-                    t.col.fileNo,
                     t.col.patientName,
                     t.col.nationalId,
-                    t.col.birthDate,
-                    t.col.profession,
-                    t.col.employer,
                     t.col.doctor,
                     t.col.leave,
-                    t.col.notes,
                     t.col.status,
                   ].map((h) => (
                     <th key={h} className="whitespace-nowrap px-3 py-2.5 text-start font-bold">
@@ -275,27 +269,20 @@ export function SehhaBoard({
                 {results.slice(0, limit).map((r) => (
                   <tr key={r.id} onClick={() => setOpen(r.id)} className="cursor-pointer hover:bg-primary-50/40">
                     {tab === "all" && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-ink-500">{t.tabs[r.tab]}</td>}
-                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
-                      <Entry r={r} t={t} />
+                    <td className="px-3 py-2.5 font-semibold text-ink-900">
+                      <button type="button" className="text-start hover:text-primary-700 hover:underline">
+                        {r.patientName}
+                      </button>
                     </td>
-                    <td className="px-3 py-2.5 tabular-nums">{r.fileNo ?? "—"}</td>
-                    <td className="min-w-[12rem] px-3 py-2.5 font-semibold text-ink-900">{r.patientName}</td>
-                    <td className="px-3 py-2.5 tabular-nums" dir="ltr">
-                      <Id r={r} />
+                    <td className="px-3 py-2.5 tabular-nums">
+                      <bdi>
+                        <Id r={r} />
+                      </bdi>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
-                      <Birth r={r} t={t} />
-                    </td>
-                    <td className="px-3 py-2.5">{r.profession ?? "—"}</td>
-                    <td className="max-w-[12rem] truncate px-3 py-2.5">{r.employer ?? "—"}</td>
                     <td className="px-3 py-2.5">{r.doctor}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td className="px-3 py-2.5">
                       <Leave r={r} t={t} />
-                    </td>
-                    <td className="min-w-[10rem] max-w-[16rem] px-3 py-2.5 text-ink-600">
-                      <span className="line-clamp-2" title={r.notes}>
-                        {r.notes ?? "—"}
-                      </span>
+                      <span className="block text-[11px] text-ink-500">{t.kinds[r.kind]}</span>
                     </td>
                     <td className="px-3 py-2.5">
                       <QuickStatus
@@ -330,10 +317,7 @@ export function SehhaBoard({
                     <span dir="ltr">
                       <Id r={r} />
                     </span>
-                    {r.fileNo && ` · ${t.col.fileNo} ${r.fileNo}`}
-                    {r.enteredBy && ` · ${r.enteredBy}`}
                   </p>
-                  {r.notes && <p className="mt-0.5 line-clamp-2 text-xs text-ink-500">{r.notes}</p>}
                 </button>
               </li>
             ))}
