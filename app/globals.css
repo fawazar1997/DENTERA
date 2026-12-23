@@ -59,6 +59,31 @@ body {
   @apply w-full rounded-lg border border-ink-200 bg-white px-4 py-2.5 text-sm text-ink-900 outline-none transition focus:border-primary-500 focus:shadow-focus;
 }
 
+/*
+ * iPhone and iPad draw date fields as wide as they like (past the edge of the screen) and centre
+ * the value; drawn as a plain field they keep to their column like the others.
+ */
+input[type="date"].input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
+}
+input[type="date"].input::-webkit-date-and-time-value {
+  text-align: start;
+}
+/* They also show nothing at all while empty: .date-hint says what the box is for, only there. */
+.date-hint {
+  display: none;
+}
+@supports (-webkit-touch-callout: none) {
+  .date-hint {
+    display: flex;
+  }
+}
+
 .label {
   @apply mb-1.5 block text-sm font-medium text-ink-700;
 }

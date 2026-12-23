@@ -80,7 +80,7 @@ export async function saveSehhaRequestAction(input: SehhaInput & { key?: string;
         history: [...found.history, { at, by, edit: true, ...(status !== found.status ? { status } : {}) }],
       };
       // Optional fields cleared in the form are removed.
-      for (const k of ["fileNo", "profession", "employer", "leaveTo", "notes"] as const) if (!(k in checked.value)) delete next[k];
+      for (const k of ["fileNo", "profession", "employer", "leaveTo", "companion", "notes"] as const) if (!(k in checked.value)) delete next[k];
       // Everything is checked now: an imported record's unread cells are no longer needed.
       delete next.raw;
       delete next.approx;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { CalendarDays } from "lucide-react";
 import { gregorianOfHijri, hijriOf, isDay } from "@/lib/sehhaShared";
 import type { SehhaText } from "@/lib/sehhaText";
 
@@ -76,7 +77,7 @@ export function DateField({
   const wrong = Boolean(greg && ((min && greg < min) || (max && greg > max)));
   const select = "input min-w-0 !px-2 text-center";
   return (
-    <div role="group" aria-label={label}>
+    <div role="group" aria-label={label} className="min-w-0">
       <div className="flex items-center justify-between gap-2">
         <span className="label">{label}</span>
         {both && (
@@ -96,27 +97,33 @@ export function DateField({
         )}
       </div>
       {cal === "g" ? (
-        <input
-          type="date"
-          aria-label={label}
-          value={greg}
-          min={min}
-          max={max}
-          required={required}
-          onChange={(e) => {
-            if (!e.target.value) setDraft(["", "", ""]);
-            onChange({ date: isDay(e.target.value) ? e.target.value : "", cal: "g" });
-          }}
-          onClick={(e) => {
-            // The whole field opens the calendar, not only its small icon.
-            try {
-              e.currentTarget.showPicker();
-            } catch {
-              // Not supported here: the icon and typing still work.
-            }
-          }}
-          className="input"
-        />
+        <div className="relative">
+          <input
+            type="date"
+            aria-label={label}
+            value={greg}
+            min={min}
+            max={max}
+            required={required}
+            onChange={(e) => {
+              if (!e.target.value) setDraft(["", "", ""]);
+              onChange({ date: isDay(e.target.value) ? e.target.value : "", cal: "g" });
+            }}
+            onClick={(e) => {
+              // The whole field opens the calendar, not only its small icon.
+              try {
+                e.currentTarget.showPicker();
+              } catch {
+                // Not supported here: the icon and typing still work.
+              }
+            }}
+            className="input"
+          />
+          <span className="date-hint pointer-events-none absolute inset-y-0 end-3 items-center text-ink-500">
+            <CalendarDays className="h-4 w-4" />
+          </span>
+          {!greg && <span className="date-hint pointer-events-none absolute inset-y-0 start-4 items-center text-sm text-ink-400">{t.pickDate}</span>}
+        </div>
       ) : (
         <div className="grid grid-cols-[4rem_minmax(0,1fr)_5rem] gap-1.5">
           <select aria-label={`${label}: ${t.dayName}`} value={d} required={required} onChange={(e) => pickHijri([y, m, e.target.value])} className={select}>

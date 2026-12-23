@@ -48,7 +48,7 @@ describe("Sehha request checks", () => {
     expect(checkSehhaInput({ ...base, patientName: "اسم" }, today)).toEqual({ ok: false, field: "patientName" });
     expect(checkSehhaInput({ ...base, nationalId: "123" }, today)).toEqual({ ok: false, field: "nationalId" });
     expect(checkSehhaInput({ ...base, leaveTo: "2026-12-19" }, today)).toEqual({ ok: false, field: "leave" });
-    expect(checkSehhaInput({ ...base, employer: "" }, today)).toEqual({ ok: false, field: "employer" });
+    expect(checkSehhaInput({ ...base, leaveTo: "" }, today)).toEqual({ ok: false, field: "leaveTo" });
     expect(checkSehhaInput({ ...base, entryDate: "2026-12-25" }, today)).toEqual({ ok: false, field: "entryDate" });
   });
 
@@ -59,5 +59,22 @@ describe("Sehha request checks", () => {
 
   it("shows the Hijri day", () => {
     expect(hijriOf("2026-12-20")).toMatch(/^14\d\d\/\d\d\/\d\d$/);
+  });
+
+  it("a child's leave needs no file number, occupation or employer; one day is both ends", () => {
+    const r = checkSehhaInput({ ...base, fileNo: "", profession: "", employer: "", leaveTo: base.leaveFrom }, today);
+    expect(r.ok).toBe(true);
+    if (r.ok) for (const k of ["fileNo", "profession", "employer", "leaveTo", "companion"]) expect(k in r.value).toBe(false);
+  });
+
+  it("checks the companion only when there is one", () => {
+    const c = { name: "مرافق تجريبي", nationalId: "١٠٠٠٠٠٠٠٠٩", relation: "father", birthDate: "1405-02-03", profession: "معلم", employer: "" };
+    const r = checkSehhaInput({ ...base, companion: c }, today);
+    expect(r.ok && r.value.companion).toEqual({ name: "مرافق تجريبي", nationalId: "1000000009", relation: "father", birthDate: "1405-02-03", birthCal: "h", profession: "معلم" });
+    expect(checkSehhaInput({ ...base, companion: { ...c, name: "مرافق" } }, today)).toEqual({ ok: false, field: "companionName" });
+    expect(checkSehhaInput({ ...base, companion: { ...c, nationalId: base.nationalId } }, today)).toEqual({ ok: false, field: "companionId" });
+    expect(checkSehhaInput({ ...base, companion: { ...c, birthDate: "99/99/9" } }, today)).toEqual({ ok: false, field: "companionBirth" });
+    const plain = checkSehhaInput({ ...base, companion: { name: c.name, nationalId: c.nationalId, relation: "x" } }, today);
+    expect(plain.ok && plain.value.companion).toEqual({ name: c.name, nationalId: "1000000009" });
   });
 });

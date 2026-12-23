@@ -41,6 +41,12 @@ export async function GET(request: NextRequest) {
     t.col.enteredBy,
     t.col.notes,
     t.col.status,
+    t.companionName,
+    t.relation,
+    t.companionId,
+    t.companionBirth,
+    t.companionProfession,
+    t.companionEmployer,
   ];
   const row = (r: SehhaRequest) => ({
     cells: [
@@ -60,6 +66,12 @@ export async function GET(request: NextRequest) {
       r.enteredBy,
       r.notes ?? "",
       t.statuses[r.status],
+      r.companion?.name ?? "",
+      r.companion?.relation ? t.relations[r.companion.relation] : "",
+      r.companion?.nationalId ?? "",
+      r.companion?.birthDate ? `${dmy(r.companion.birthDate)} ${r.companion.birthCal === "h" ? "هـ" : "م"}` : "",
+      r.companion?.profession ?? "",
+      r.companion?.employer ?? "",
     ],
   });
   const sorted = [...requests].sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.createdAt.localeCompare(b.createdAt));
@@ -67,8 +79,8 @@ export async function GET(request: NextRequest) {
     SEHHA_TABS.map((tab) => ({
       sheet: t.tabs[tab],
       headers,
-      widths: [14, 12, 28, 16, 16, 18, 26, 22, 14, 24, 20, 30, 18],
-      textColumns: [1, 3],
+      widths: [14, 12, 28, 16, 16, 18, 26, 22, 14, 24, 20, 30, 18, 28, 14, 18, 18, 18, 26],
+      textColumns: [1, 3, 15],
       rtl: true,
       rows: sorted.filter((r) => r.tab === tab).map(row),
     }))

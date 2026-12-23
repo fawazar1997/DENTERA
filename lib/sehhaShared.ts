@@ -21,6 +21,19 @@ export type SehhaFile = { requests: SehhaRequest[] };
 
 export type SehhaHistory = { at: string; by: string; status?: SehhaStatus; note?: string; edit?: boolean };
 
+export const SEHHA_RELATIONS = ["father", "mother", "spouse", "child", "sibling", "other"] as const;
+export type SehhaRelation = (typeof SEHHA_RELATIONS)[number];
+export type SehhaCompanion = {
+  name: string;
+  nationalId: string;
+  relation?: SehhaRelation;
+  /** YYYY-MM-DD in its own calendar. */
+  birthDate?: string;
+  birthCal?: "h" | "g";
+  profession?: string;
+  employer?: string;
+};
+
 export type SehhaRequest = {
   id: string;
   tab: SehhaTab;
@@ -42,6 +55,8 @@ export type SehhaRequest = {
   /** YYYY-MM-DD (Gregorian); `leaveTo` for a leave of more than a day. */
   leaveFrom: string;
   leaveTo?: string;
+  /** Who comes with the patient (a child's parent…), when they need a leave or a note too. */
+  companion?: SehhaCompanion;
   /** اسم مدخل البيانات. */
   enteredBy: string;
   notes?: string;
@@ -124,9 +139,21 @@ export type SehhaInput = {
   leaveTo?: string;
   enteredBy: string;
   notes?: string;
+  companion?: { name: string; nationalId: string; relation?: string; birthDate?: string; profession?: string; employer?: string };
 };
 
-export type SehhaField = "patientName" | "nationalId" | "birthDate" | "doctor" | "leave" | "enteredBy" | "employer" | "entryDate";
+export type SehhaField =
+  | "patientName"
+  | "nationalId"
+  | "birthDate"
+  | "doctor"
+  | "leave"
+  | "leaveTo"
+  | "enteredBy"
+  | "entryDate"
+  | "companionName"
+  | "companionId"
+  | "companionBirth";
 
 type Fields = Omit<SehhaRequest, "id" | "createdAt" | "updatedAt" | "status" | "history">;
 
@@ -150,10 +177,32 @@ export function checkSehhaInput(input: SehhaInput, today: string): { ok: true; v
   const leaveFrom = text(input.leaveFrom, 10);
   const leaveTo = kind === "leave" ? text(input.leaveTo, 10) : "";
   if (!isDay(leaveFrom) || Math.abs(dayDiff(leaveFrom, today)) > 366) return { ok: false, field: "leave" };
+  // A sick leave has both ends (the same day for one day).
+  if (kind === "leave" && !leaveTo) return { ok: false, field: "leaveTo" };
   if (leaveTo && (!isDay(leaveTo) || dayDiff(leaveFrom, leaveTo) < 0 || dayDiff(leaveFrom, leaveTo) > 29)) return { ok: false, field: "leave" };
   const profession = text(input.profession, 60);
   const employer = text(input.employer, 80);
-  if (kind === "leave" && (!profession || !employer)) return { ok: false, field: "employer" };
+  let companion: SehhaCompanion | undefined;
+  if (input.companion) {
+    const c = input.companion;
+    const name = text(c.name, 80);
+    if (name.split(" ").length < 2 || name.length < 5) return { ok: false, field: "companionName" };
+    const id = cleanNationalId(String(c.nationalId ?? ""));
+    if (!id || id === nationalId) return { ok: false, field: "companionId" };
+    const born = String(c.birthDate ?? "").trim() ? cleanBirthDate(String(c.birthDate)) : undefined;
+    if (born === null) return { ok: false, field: "companionBirth" };
+    const relation = SEHHA_RELATIONS.find((x) => x === c.relation);
+    const job = text(c.profession, 60);
+    const work = text(c.employer, 80);
+    companion = {
+      name,
+      nationalId: id,
+      ...(relation ? { relation } : {}),
+      ...(born ? { birthDate: born.date, birthCal: born.cal } : {}),
+      ...(job ? { profession: job } : {}),
+      ...(work ? { employer: work } : {}),
+    };
+  }
   const enteredBy = text(input.enteredBy, 60);
   if (enteredBy.length < 2) return { ok: false, field: "enteredBy" };
   const fileNo = latinDigits(text(input.fileNo, 20));
@@ -174,6 +223,7 @@ export function checkSehhaInput(input: SehhaInput, today: string): { ok: true; v
       kind,
       leaveFrom,
       ...(leaveTo && leaveTo !== leaveFrom ? { leaveTo } : {}),
+      ...(companion ? { companion } : {}),
       enteredBy,
       ...(notes ? { notes } : {}),
     },
