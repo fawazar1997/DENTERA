@@ -2,7 +2,7 @@ import { COORDINATORS_PAUSED } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
+import { ClipboardPlus,
   TrendingUp,
   ArrowLeft,
   ArrowRight,
@@ -20,6 +20,7 @@ import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { bookingsRole } from "@/lib/bookings";
 import { getSettings } from "@/lib/db";
 import { getDictionary } from "@/lib/dictionaries";
+import { sehhaText } from "@/lib/sehhaText";
 import { supervisorText } from "@/lib/supervisorText";
 import { bookingStatsText } from "@/lib/bookingStatsText";
 import { documentsText } from "@/lib/documentsText";
@@ -65,6 +66,7 @@ export default async function SupervisorHomePage({ params }: { params: { locale:
     { href: `/bookings/${params.key}`, title: dict.admin.bookings, hint: t.bookingsHint, icon: CalendarCheck },
     { href: `/bookings/${params.key}?tab=stats`, title: bookingStatsText(locale).title, hint: bookingStatsText(locale).subtitle, icon: TrendingUp },
     { href: `/forms/${params.key}`, title: dict.admin.formsArchive, hint: t.formsHint, icon: FolderOpen },
+    { href: `/sehha/${params.key}`, title: sehhaText(locale).title, hint: sehhaText(locale).hint, icon: ClipboardPlus },
     ...(COORDINATORS_PAUSED ? [] : [{ href: `/coordinators/${params.key}`, title: t.coordinatorsTitle, hint: t.coordinatorsHint, icon: BarChart3 }]),
     // When Control Panel → Supervisor link allows it.
     ...(settings.supervisorCanEditHours !== false ? [{ href: `/doctor-days/${params.key}`, title: t.hoursTitle, hint: t.hoursHint, icon: Stethoscope }] : []),

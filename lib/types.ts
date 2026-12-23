@@ -117,6 +117,8 @@ export type SiteSettings = {
   archiveDepartmentsIn?: string[];
   /** Secret part of the supervisor's bookings link (can assign extensions). */
   bookingsSupervisorKey?: string;
+  /** Secret part of the staff link for the Sehha platform requests (/{locale}/sehha/{key}). */
+  sehhaKey?: string;
   /** Home page sections switched off in the control panel. */
   hiddenHomeSections?: HomeSectionKey[];
   /** Home page section order set in the control panel. */

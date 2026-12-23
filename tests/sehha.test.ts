@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { checkSehhaInput, cleanBirthDate, cleanNationalId, hijriOf, type SehhaInput } from "@/lib/sehhaShared";
+
+// Synthetic values only (no real patient data).
+const base: SehhaInput = {
+  tab: "f3",
+  entryDate: "2026-12-20",
+  fileNo: "١٢٣٤٥",
+  patientName: "مراجع تجريبي الأول",
+  nationalId: "1000000001",
+  birthDate: "15/7/1412",
+  profession: "معلم",
+  employer: "جهة تجريبية",
+  doctor: "د. تجربة",
+  kind: "leave",
+  leaveFrom: "2026-12-20",
+  leaveTo: "2026-12-21",
+  enteredBy: "موظفة تجريبية",
+};
+const today = "2026-12-20";
+
+describe("Sehha request checks", () => {
+  it("accepts a complete sick leave, cleaned", () => {
+    const r = checkSehhaInput(base, today);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value).toMatchObject({ fileNo: "12345", birthDate: "1412-07-15", birthCal: "h", leaveTo: "2026-12-21" });
+  });
+
+  it("national ID / iqama: 10 digits from 1 or 2, Arabic digits too; passports with letters", () => {
+    expect(cleanNationalId("١٠٠٠٠٠٠٠٠١")).toBe("1000000001");
+    expect(cleanNationalId("2000000002")).toBe("2000000002");
+    expect(cleanNationalId("3000000003")).toBeNull();
+    expect(cleanNationalId("100000000")).toBeNull();
+    expect(cleanNationalId("ab12345")).toBe("AB12345");
+  });
+
+  it("birth dates: Hijri or Gregorian, day first or year first", () => {
+    expect(cleanBirthDate("٨/٨/١٤٢٧")).toEqual({ date: "1427-08-08", cal: "h" });
+    expect(cleanBirthDate("1413/07/28")).toEqual({ date: "1413-07-28", cal: "h" });
+    expect(cleanBirthDate("25-1-1997")).toEqual({ date: "1997-01-25", cal: "g" });
+    expect(cleanBirthDate("31/2/1999")).toBeNull();
+    expect(cleanBirthDate("5/81400")).toBeNull();
+    expect(cleanBirthDate("1/13/1410")).toBeNull();
+  });
+
+  it("names the field that's wrong", () => {
+    expect(checkSehhaInput({ ...base, patientName: "اسم" }, today)).toEqual({ ok: false, field: "patientName" });
+    expect(checkSehhaInput({ ...base, nationalId: "123" }, today)).toEqual({ ok: false, field: "nationalId" });
+    expect(checkSehhaInput({ ...base, leaveTo: "2026-12-19" }, today)).toEqual({ ok: false, field: "leave" });
+    expect(checkSehhaInput({ ...base, employer: "" }, today)).toEqual({ ok: false, field: "employer" });
+    expect(checkSehhaInput({ ...base, entryDate: "2026-12-25" }, today)).toEqual({ ok: false, field: "entryDate" });
+  });
+
+  it("a visit note needs no employer and has one day", () => {
+    const r = checkSehhaInput({ ...base, kind: "visit", employer: "", profession: "", leaveTo: "2026-12-23" }, today);
+    expect(r.ok && r.value.leaveTo).toBe(undefined);
+  });
+
+  it("shows the Hijri day", () => {
+    expect(hijriOf("2026-12-20")).toMatch(/^14\d\d\/\d\d\/\d\d$/);
+  });
+});

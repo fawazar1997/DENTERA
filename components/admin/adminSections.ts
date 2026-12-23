@@ -1,4 +1,5 @@
 import { Activity,
+  ClipboardPlus,
   Archive,
   BookUser,
   Briefcase,
@@ -75,6 +76,7 @@ export const ADMIN_SECTION_GROUPS: AdminSectionGroup[] = [
       { path: "/letters", label: "lettersLog", hint: "hintLetters", icon: Archive },
       { path: "/documents", label: "documents", hint: "hintDocuments", icon: Files },
       { path: "/esign", label: "esign", hint: "hintEsign", icon: PenLine },
+      { path: "/sehha", label: "sehha", hint: "hintSehha", icon: ClipboardPlus },
       { path: "/imaging", label: "imaging", hint: "hintImaging", icon: Camera },
     ],
   },

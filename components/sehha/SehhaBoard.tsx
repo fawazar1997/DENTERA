@@ -1,0 +1,689 @@
+"use client";
+
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Download, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
+import {
+  SEHHA_EDITABLE,
+  SEHHA_KINDS,
+  SEHHA_STATUSES,
+  SEHHA_TABS,
+  hijriOf,
+  type SehhaRequest,
+  type SehhaStatus,
+  type SehhaTab,
+} from "@/lib/sehhaShared";
+import { deleteSehhaRequestAction, saveSehhaRequestAction, setSehhaStatusAction } from "@/lib/sehhaActions";
+import { periodRange, riyadhDay, PERIODS, type Period } from "@/lib/bookingPeriod";
+import type { SehhaText } from "@/lib/sehhaText";
+
+type Role = "staff" | "supervisor" | "admin";
+
+const NAME_KEY = "dentera-sehha-name";
+const TAB_KEY = "dentera-sehha-tab";
+
+export const STATUS_STYLE: Record<SehhaStatus, string> = {
+  new: "bg-primary-500 text-white",
+  doctor: "bg-amber-100 text-amber-900",
+  fix: "bg-accent-100 text-accent-800",
+  issued: "bg-ink-900 text-white",
+  rejected: "bg-ink-100 text-ink-600",
+};
+
+const store = {
+  get(k: string) {
+    try {
+      return localStorage.getItem(k) ?? "";
+    } catch {
+      return "";
+    }
+  },
+  set(k: string, v: string) {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      // Not remembered; still used now.
+    }
+  },
+};
+
+/** 2026-12-05 → 5/12/2026 */
+const dmy = (day: string) => {
+  const [y, m, d] = day.split("-");
+  return `${Number(d)}/${Number(m)}/${y}`;
+};
+const span = (a: string, b?: string) => (b ? Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1 : 1);
+
+export function SehhaBoard({
+  requests,
+  role,
+  linkKey,
+  doctors,
+  exportHref,
+  t,
+}: {
+  requests: SehhaRequest[];
+  role: Role;
+  /** The private link's key (none in the control panel). */
+  linkKey?: string;
+  /** The clinic's doctors' names, to pick from. */
+  doctors: string[];
+  exportHref?: string;
+  t: SehhaText;
+}) {
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  const manage = role !== "staff";
+  const [tab, setTab] = useState<SehhaTab | "all">(manage ? "all" : "f3");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<SehhaStatus | "">("");
+  const [kind, setKind] = useState("");
+  const [period, setPeriod] = useState<Period>("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [form, setForm] = useState<{ request?: SehhaRequest } | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [flash, setFlash] = useState("");
+
+  // The staff's floor is remembered on the device.
+  useEffect(() => {
+    const saved = store.get(TAB_KEY) as SehhaTab;
+    if (!manage && SEHHA_TABS.includes(saved)) setTab(saved);
+  }, [manage]);
+  const pickTab = (v: SehhaTab | "all") => {
+    setTab(v);
+    if (v !== "all") store.set(TAB_KEY, v);
+  };
+
+  const filtered = useMemo(() => {
+    const range = periodRange(period, dateFrom, dateTo);
+    const q = query.trim().toLowerCase();
+    return requests
+      .filter((r) => (!range.from || r.entryDate >= range.from) && (!range.to || r.entryDate <= range.to))
+      .filter((r) => !kind || r.kind === kind)
+      .filter(
+        (r) =>
+          !q ||
+          r.patientName.toLowerCase().includes(q) ||
+          r.nationalId.toLowerCase().includes(q) ||
+          (r.fileNo ?? "").includes(q) ||
+          r.doctor.toLowerCase().includes(q)
+      );
+  }, [requests, period, dateFrom, dateTo, kind, query]);
+  const tabCount = (v: SehhaTab | "all") => filtered.filter((r) => v === "all" || r.tab === v).length;
+  const inTab = filtered.filter((r) => tab === "all" || r.tab === tab);
+  const results = inTab
+    .filter((r) => !status || r.status === status)
+    .sort((a, b) => b.entryDate.localeCompare(a.entryDate) || b.createdAt.localeCompare(a.createdAt));
+  const statusCount = (s: SehhaStatus) => inTab.filter((r) => r.status === s).length;
+  const shown = open ? requests.find((r) => r.id === open) : undefined;
+
+  const saved = (msg: string) => {
+    setFlash(msg);
+    setTimeout(() => setFlash(""), 2500);
+    router.refresh();
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* The sheets of the spreadsheet, as tabs. */}
+      <div>
+        <div role="tablist" className={`grid gap-1 rounded-2xl border border-ink-100 bg-white p-1 shadow-sm sm:inline-flex ${manage ? "grid-cols-3" : "grid-cols-2"}`}>
+          {(manage ? (["all", ...SEHHA_TABS] as const) : SEHHA_TABS).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={tab === v}
+              onClick={() => pickTab(v)}
+              className={`whitespace-nowrap rounded-xl px-2 py-2 text-sm font-bold transition sm:px-4 ${
+                tab === v ? "bg-ink-950 text-white" : "text-ink-600 hover:bg-ink-50 hover:text-ink-900"
+              }`}
+            >
+              {v === "all" ? t.all : t.tabs[v]} <span className="text-xs opacity-70">({tabCount(v)})</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onClick={() => setForm({})} className="btn-primary">
+            <Plus className="h-4 w-4" />
+            {t.newRequest}
+          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {exportHref && (
+              <a href={exportHref} className="btn-outline py-2 text-sm" title={t.exportHint}>
+                <Download className="h-4 w-4" />
+                {t.export}
+              </a>
+            )}
+            <button type="button" onClick={() => startRefresh(() => router.refresh())} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700">
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+              {t.refresh}
+            </button>
+          </div>
+        </div>
+        {!manage && <p className="mt-3 text-xs text-ink-500">{t.staffHint}</p>}
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {SEHHA_STATUSES.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setStatus(status === s ? "" : s)}
+              className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${status === s ? STATUS_STYLE[s] : "bg-ink-50 text-ink-700 hover:bg-ink-100"}`}
+            >
+              {t.statuses[s]} <span className="opacity-70">({statusCount(s)})</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+          <div className="relative col-span-2">
+            <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} aria-label={t.search} className="input !ps-10" />
+          </div>
+          <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t.col.kind} className="input">
+            <option value="">{t.allKinds}</option>
+            {SEHHA_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {t.kinds[k]}
+              </option>
+            ))}
+          </select>
+          <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label={t.col.entryDate} className="input">
+            {PERIODS.map((p) => (
+              <option key={p} value={p}>
+                {t.periods[p]}
+              </option>
+            ))}
+          </select>
+          {period === "custom" && (
+            <div className="col-span-2 grid grid-cols-2 gap-2">
+              <label className="text-xs font-semibold text-ink-500">
+                {t.dateFrom}
+                <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="input mt-1" />
+              </label>
+              <label className="text-xs font-semibold text-ink-500">
+                {t.dateTo}
+                <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="input mt-1" />
+              </label>
+            </div>
+          )}
+        </div>
+        <p className="mt-3 text-sm text-ink-500">
+          <span className="font-bold text-ink-900">{results.length}</span> {t.results}
+        </p>
+      </div>
+
+      {flash && (
+        <p role="status" className="rounded-xl bg-primary-100 px-4 py-2.5 text-sm font-bold text-ink-900">
+          {flash}
+        </p>
+      )}
+
+      {results.length === 0 ? (
+        <p className="card px-4 py-10 text-center text-ink-500">{t.empty}</p>
+      ) : (
+        <>
+          {/* Wide screens: the spreadsheet's columns. */}
+          <div className="card hidden overflow-x-auto lg:block">
+            <table className="w-full min-w-[78rem] text-start text-sm">
+              <thead className="bg-ink-50 text-xs text-ink-600">
+                <tr>
+                  {[
+                    ...(tab === "all" ? [t.col.tab] : []),
+                    t.col.entryDate,
+                    t.col.fileNo,
+                    t.col.patientName,
+                    t.col.nationalId,
+                    t.col.birthDate,
+                    t.col.profession,
+                    t.col.employer,
+                    t.col.doctor,
+                    t.col.leave,
+                    t.col.enteredBy,
+                    t.col.status,
+                  ].map((h) => (
+                    <th key={h} className="whitespace-nowrap px-3 py-2.5 text-start font-bold">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink-50">
+                {results.map((r) => (
+                  <tr key={r.id} onClick={() => setOpen(r.id)} className="cursor-pointer hover:bg-primary-50/40">
+                    {tab === "all" && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-ink-500">{t.tabs[r.tab]}</td>}
+                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{dmy(r.entryDate)}</td>
+                    <td className="px-3 py-2.5 tabular-nums">{r.fileNo ?? "—"}</td>
+                    <td className="min-w-[12rem] px-3 py-2.5 font-semibold text-ink-900">{r.patientName}</td>
+                    <td className="px-3 py-2.5 tabular-nums" dir="ltr">
+                      {r.nationalId}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
+                      <Birth r={r} t={t} />
+                    </td>
+                    <td className="px-3 py-2.5">{r.profession ?? "—"}</td>
+                    <td className="max-w-[12rem] truncate px-3 py-2.5">{r.employer ?? "—"}</td>
+                    <td className="px-3 py-2.5">{r.doctor}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <Leave r={r} t={t} />
+                    </td>
+                    <td className="px-3 py-2.5 text-ink-600">{r.enteredBy}</td>
+                    <td className="px-3 py-2.5">
+                      <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_STYLE[r.status]}`}>{t.statuses[r.status]}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Phones and tablets: one card per request. */}
+          <ul className="card divide-y divide-ink-100 overflow-hidden lg:hidden">
+            {results.map((r) => (
+              <li key={r.id}>
+                <button type="button" onClick={() => setOpen(r.id)} className="block w-full px-4 py-3 text-start hover:bg-primary-50/40">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 font-bold text-ink-950">{r.patientName}</span>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[r.status]}`}>{t.statuses[r.status]}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-500">
+                    {t.kinds[r.kind]} · <Leave r={r} t={t} /> · {r.doctor}
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-400">
+                    {tab === "all" && `${t.tabs[r.tab]} · `}
+                    <span dir="ltr">{r.nationalId}</span>
+                    {r.fileNo && ` · ${t.col.fileNo} ${r.fileNo}`} · {r.enteredBy}
+                  </p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {form && (
+        <RequestForm
+          request={form.request}
+          tab={tab === "all" ? "f3" : tab}
+          linkKey={linkKey}
+          doctors={doctors}
+          t={t}
+          onClose={() => setForm(null)}
+          onSaved={() => {
+            setForm(null);
+            saved(t.saved);
+          }}
+        />
+      )}
+      {shown && !form && (
+        <Details
+          r={shown}
+          role={role}
+          linkKey={linkKey}
+          t={t}
+          onClose={() => setOpen(null)}
+          onEdit={() => setForm({ request: shown })}
+          onChanged={(closeIt) => {
+            if (closeIt) setOpen(null);
+            saved(t.saved);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Birth({ r, t }: { r: SehhaRequest; t: SehhaText }) {
+  return (
+    <>
+      {dmy(r.birthDate)} <span className="text-[11px] text-ink-400">{r.birthCal === "h" ? t.hijri : t.greg}</span>
+    </>
+  );
+}
+
+function Leave({ r, t }: { r: SehhaRequest; t: SehhaText }) {
+  const n = span(r.leaveFrom, r.leaveTo);
+  return (
+    <span className="tabular-nums">
+      {dmy(r.leaveFrom)}
+      {r.leaveTo && ` ← ${dmy(r.leaveTo)}`}
+      {r.kind === "leave" && <span className="text-[11px] text-ink-400"> ({n} {n === 1 ? t.day : t.days})</span>}
+    </span>
+  );
+}
+
+/** A dialog: a bottom sheet on phones, a centred panel on wider screens. */
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", esc);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-950/50 sm:items-center sm:p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl sm:max-w-3xl sm:rounded-3xl sm:p-6"
+      >
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-extrabold text-ink-950">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="×" className="rounded-full p-1.5 text-ink-500 hover:bg-ink-50">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function RequestForm({
+  request,
+  tab,
+  linkKey,
+  doctors,
+  t,
+  onClose,
+  onSaved,
+}: {
+  request?: SehhaRequest;
+  tab: SehhaTab;
+  linkKey?: string;
+  doctors: string[];
+  t: SehhaText;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const today = riyadhDay(new Date());
+  const [v, setV] = useState(() => ({
+    tab: request?.tab ?? tab,
+    entryDate: request?.entryDate ?? today,
+    fileNo: request?.fileNo ?? "",
+    patientName: request?.patientName ?? "",
+    nationalId: request?.nationalId ?? "",
+    birthDate: request ? dmy(request.birthDate) : "",
+    profession: request?.profession ?? "",
+    employer: request?.employer ?? "",
+    doctor: request?.doctor ?? "",
+    kind: request?.kind ?? "leave",
+    leaveFrom: request?.leaveFrom ?? today,
+    leaveTo: request?.leaveTo ?? "",
+    enteredBy: request?.enteredBy ?? "",
+    notes: request?.notes ?? "",
+  }));
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!request) setV((x) => ({ ...x, enteredBy: x.enteredBy || store.get(NAME_KEY) }));
+  }, [request]);
+  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setSaving(true);
+    const result = await saveSehhaRequestAction({ ...v, key: linkKey, id: request?.id }).catch(() => ({ ok: false as const, error: "server" as const }));
+    setSaving(false);
+    if (!result.ok) return setError(t.errors[result.error]);
+    if (!request) store.set(NAME_KEY, v.enteredBy);
+    onSaved();
+  }
+
+  const field = (k: keyof typeof v, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, hint?: string) => (
+    <label className="block">
+      <span className="label">{label}</span>
+      <input value={v[k]} onChange={set(k)} className="input" {...props} />
+      {hint && <span className="mt-1 block text-[11px] text-ink-400">{hint}</span>}
+    </label>
+  );
+
+  return (
+    <Sheet title={request ? t.editRequest : t.newRequest} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block">
+            <span className="label">{t.col.tab}</span>
+            <select value={v.tab} onChange={set("tab")} className="input">
+              {SEHHA_TABS.map((x) => (
+                <option key={x} value={x}>
+                  {t.tabs[x]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {field("entryDate", t.col.entryDate, { type: "date", required: true, max: today })}
+          {field("fileNo", t.col.fileNo, { inputMode: "numeric", dir: "ltr", maxLength: 20 })}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="sm:col-span-3">{field("patientName", t.col.patientName, { required: true, maxLength: 80, autoComplete: "off" })}</div>
+          {field("nationalId", t.col.nationalId, { required: true, inputMode: "numeric", dir: "ltr", maxLength: 20, autoComplete: "off" }, t.idHint)}
+          {field("birthDate", t.col.birthDate, { required: true, dir: "ltr", placeholder: t.birthPh, maxLength: 20, autoComplete: "off" }, t.birthHint)}
+          <label className="block">
+            <span className="label">{t.col.doctor}</span>
+            <input value={v.doctor} onChange={set("doctor")} list="sehha-doctors" required maxLength={60} placeholder={t.doctorPh} className="input" />
+            <datalist id="sehha-doctors">
+              {doctors.map((d) => (
+                <option key={d} value={d} />
+              ))}
+            </datalist>
+          </label>
+          {field("profession", t.col.profession, { maxLength: 60, required: v.kind === "leave" })}
+          <div className="sm:col-span-2">{field("employer", t.col.employer, { maxLength: 80, required: v.kind === "leave" })}</div>
+        </div>
+
+        <fieldset className="rounded-2xl bg-ink-50/60 p-3 sm:p-4">
+          <div className="flex gap-1 rounded-xl bg-white p-1 shadow-sm">
+            {SEHHA_KINDS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={v.kind === k}
+                onClick={() => setV((x) => ({ ...x, kind: k }))}
+                className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold ${v.kind === k ? "bg-ink-950 text-white" : "text-ink-600 hover:bg-ink-50"}`}
+              >
+                {t.kinds[k]}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="label">{v.kind === "leave" ? t.leaveFrom : t.visitDay}</span>
+              <input type="date" value={v.leaveFrom} onChange={set("leaveFrom")} required className="input" />
+              {v.leaveFrom && <span className="mt-1 block text-[11px] text-ink-400">{hijriOf(v.leaveFrom)} {t.hijri}</span>}
+            </label>
+            {v.kind === "leave" && (
+              <label className="block">
+                <span className="label">{t.leaveTo}</span>
+                <input type="date" value={v.leaveTo} min={v.leaveFrom} onChange={set("leaveTo")} className="input" />
+                {v.leaveTo && <span className="mt-1 block text-[11px] text-ink-400">{hijriOf(v.leaveTo)} {t.hijri}</span>}
+              </label>
+            )}
+          </div>
+        </fieldset>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          {field("enteredBy", t.col.enteredBy, { required: true, maxLength: 60, placeholder: t.enteredByPh, disabled: Boolean(request) })}
+          <label className="block sm:col-span-2">
+            <span className="label">{t.col.notes}</span>
+            <textarea value={v.notes} onChange={set("notes")} maxLength={300} rows={2} className="input" />
+          </label>
+        </div>
+
+        {error && (
+          <p role="alert" className="rounded-lg bg-accent-50 px-3 py-2 text-sm font-bold text-accent-800">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" disabled={saving} className="btn-primary">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {saving ? t.saving : t.save}
+          </button>
+          <button type="button" onClick={onClose} className="btn-outline">
+            {t.cancel}
+          </button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+function Details({
+  r,
+  role,
+  linkKey,
+  t,
+  onClose,
+  onEdit,
+  onChanged,
+}: {
+  r: SehhaRequest;
+  role: Role;
+  linkKey?: string;
+  t: SehhaText;
+  onClose: () => void;
+  onEdit: () => void;
+  onChanged: (closeIt: boolean) => void;
+}) {
+  const manage = role !== "staff";
+  const [status, setStatus] = useState<SehhaStatus>(r.status);
+  const [note, setNote] = useState("");
+  const [by, setBy] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => setBy(store.get(NAME_KEY)), []);
+  const canEdit = manage || SEHHA_EDITABLE.includes(r.status);
+
+  async function update() {
+    setBusy(true);
+    setError("");
+    const result = await setSehhaStatusAction({ key: linkKey, id: r.id, status, note, by }).catch(() => ({ ok: false }));
+    setBusy(false);
+    if (!result.ok) return setError(t.errors.server);
+    if (by) store.set(NAME_KEY, by);
+    setNote("");
+    onChanged(false);
+  }
+  async function remove() {
+    if (!window.confirm(t.deleteConfirm)) return;
+    setBusy(true);
+    const result = await deleteSehhaRequestAction({ key: linkKey, id: r.id }).catch(() => ({ ok: false }));
+    setBusy(false);
+    if (!result.ok) return setError(t.errors.server);
+    onChanged(true);
+  }
+
+  const rows: [string, ReactNode][] = [
+    [t.col.tab, t.tabs[r.tab]],
+    [t.col.entryDate, dmy(r.entryDate)],
+    [t.col.fileNo, r.fileNo ?? "—"],
+    [t.col.nationalId, <span key="id" dir="ltr">{r.nationalId}</span>],
+    [t.col.birthDate, <Birth key="b" r={r} t={t} />],
+    [t.col.profession, r.profession ?? "—"],
+    [t.col.employer, r.employer ?? "—"],
+    [t.col.doctor, r.doctor],
+    [t.col.kind, t.kinds[r.kind]],
+    [
+      t.col.leave,
+      <span key="l">
+        <Leave r={r} t={t} />
+        <span className="block text-[11px] text-ink-400">
+          {hijriOf(r.leaveFrom)}
+          {r.leaveTo && ` ← ${hijriOf(r.leaveTo)}`} {t.hijri}
+        </span>
+      </span>,
+    ],
+    [t.col.enteredBy, r.enteredBy],
+    [t.col.notes, r.notes ?? "—"],
+  ];
+
+  return (
+    <Sheet title={r.patientName} onClose={onClose}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLE[r.status]}`}>{t.statuses[r.status]}</span>
+        {canEdit && (
+          <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-full bg-ink-50 px-3 py-1 text-xs font-bold text-ink-800 hover:bg-ink-100">
+            <Pencil className="h-3.5 w-3.5" />
+            {t.edit}
+          </button>
+        )}
+      </div>
+      <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        {rows.map(([k, val]) => (
+          <div key={k} className="min-w-0 border-b border-ink-50 pb-2">
+            <dt className="text-xs font-semibold text-ink-500">{k}</dt>
+            <dd className="mt-0.5 break-words text-sm font-semibold text-ink-900">{val}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {manage && (
+        <div className="mt-5 rounded-2xl bg-ink-50/60 p-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block">
+              <span className="label">{t.changeStatus}</span>
+              <select value={status} onChange={(e) => setStatus(e.target.value as SehhaStatus)} className="input">
+                {SEHHA_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {t.statuses[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="label">{t.yourName}</span>
+              <input value={by} onChange={(e) => setBy(e.target.value)} maxLength={60} className="input" />
+            </label>
+            <label className="block">
+              <span className="label">{t.note}</span>
+              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className="input" />
+            </label>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onClick={update} disabled={busy || (status === r.status && !note.trim())} className="btn-primary">
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+              {t.apply}
+            </button>
+            <button type="button" onClick={remove} disabled={busy} className="inline-flex items-center gap-1.5 text-sm font-bold text-accent-800 hover:underline">
+              <Trash2 className="h-4 w-4" />
+              {t.delete}
+            </button>
+          </div>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm font-bold text-accent-800">
+          {error}
+        </p>
+      )}
+
+      <h3 className="mt-5 text-sm font-bold text-ink-700">{t.history}</h3>
+      <ol className="mt-2 space-y-1.5 text-xs text-ink-600">
+        {[...r.history].reverse().map((h, i) => (
+          <li key={i} className="flex flex-wrap gap-x-2">
+            <span className="tabular-nums text-ink-400" dir="ltr">
+              {new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Riyadh" }).format(new Date(h.at))}
+            </span>
+            <span className="font-semibold text-ink-800">{h.by}</span>
+            <span>{h.edit ? t.edited : h.status === "new" && i === r.history.length - 1 ? t.created : ""}</span>
+            {h.status && !(h.status === "new" && i === r.history.length - 1) && <span className="font-bold">{t.statuses[h.status]}</span>}
+            {h.note && <span className="w-full text-ink-500">“{h.note}”</span>}
+          </li>
+        ))}
+      </ol>
+    </Sheet>
+  );
+}

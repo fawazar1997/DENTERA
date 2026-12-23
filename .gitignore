@@ -30,6 +30,7 @@ next-env.d.ts
 /data/google-drive.local.json
 /data/activity.local.json
 /data/esign.local.json
+/data/sehha.local.json
 /data/private-files/
 /test-results/
 /playwright-report/
