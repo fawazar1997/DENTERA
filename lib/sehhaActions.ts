@@ -45,14 +45,15 @@ const done = () => {
 export type SehhaSaveResult = { ok: true } | { ok: false; error: SehhaField | "locked" | "server" };
 
 /** A new request, or a change to one (the staff only while it's open and recent). */
-export async function saveSehhaRequestAction(input: SehhaInput & { key?: string; id?: string }): Promise<SehhaSaveResult> {
+export async function saveSehhaRequestAction(input: SehhaInput & { key?: string; id?: string; /** Who is changing it, when not the one who entered it. */ editor?: string }): Promise<SehhaSaveResult> {
   const role = await who(input.key);
   if (!role) return { ok: false, error: "server" };
   const today = riyadhDate();
   const checked = checkSehhaInput(input, today);
   if (!checked.ok) return { ok: false, error: checked.field };
   const at = new Date().toISOString();
-  const by = checked.value.enteredBy;
+  const editor = String(input.editor ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+  const by = input.id && editor.length >= 2 ? editor : checked.value.enteredBy;
   try {
     const result = await changeSehha<SehhaSaveResult>((file) => {
       if (!input.id) {
@@ -69,7 +70,7 @@ export async function saveSehhaRequestAction(input: SehhaInput & { key?: string;
         ...found,
         ...checked.value,
         // Who first entered it stays; the edit is recorded in the history.
-        enteredBy: found.enteredBy || by,
+        enteredBy: found.enteredBy.trim().length >= 2 ? found.enteredBy : checked.value.enteredBy,
         status,
         updatedAt: at,
         history: [...found.history, { at, by, edit: true, ...(status !== found.status ? { status } : {}) }],
@@ -94,23 +95,31 @@ async function adminUser() {
   return sessionUser(cookies().get(SESSION_COOKIE)?.value);
 }
 
-/** Supervisor / control panel: a request's status, with an optional note. */
+/**
+ * A request's status, with an optional note. The staff link changes the requests it shows (recent
+ * ones), always with a name.
+ */
 export async function setSehhaStatusAction(input: { key?: string; id: string; status: string; note?: string; by?: string }): Promise<{ ok: boolean }> {
   const role = await who(input.key);
-  if (role !== "supervisor" && role !== "admin") return { ok: false };
+  if (!role) return { ok: false };
+  const staff = role === "staff";
   const status = SEHHA_STATUSES.find((s) => s === input.status);
-  if (!status) return { ok: false };
+  if (!status || (staff && status === "archived")) return { ok: false };
   const note = String(input.note ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || undefined;
-  const by = String(input.by ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || (role === "admin" ? "لوحة التحكم" : "المشرف");
+  const name = String(input.by ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (staff && name.length < 2) return { ok: false };
+  const by = name || (role === "admin" ? "لوحة التحكم" : "المشرف");
   const at = new Date().toISOString();
   const ok = await changeSehha((file) => {
     const found = file.requests.find((r) => r.id === input.id);
-    if (!found || (found.status === status && !note)) return { next: null, result: Boolean(found) };
+    if (!found) return { next: null, result: false };
+    if (staff && Date.now() - Date.parse(found.createdAt) >= STAFF_DAYS * 86_400_000) return { next: null, result: false };
+    if (found.status === status && !note) return { next: null, result: true };
     const next = { ...found, status, updatedAt: at, history: [...found.history, { at, by, status, ...(note ? { note } : {}) }] };
     return { next: { requests: file.requests.map((r) => (r.id === found.id ? next : r)) }, result: true };
   }).catch(() => false);
   if (ok) {
-    await logActivity(role === "admin" ? await adminUser() : "supervisor", SECTION, "update", undefined);
+    if (!staff) await logActivity(role === "admin" ? await adminUser() : "supervisor", SECTION, "update", undefined);
     done();
   }
   return { ok };

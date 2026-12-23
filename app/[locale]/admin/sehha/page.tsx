@@ -70,8 +70,8 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
           </h2>
           <p className="mt-1 text-sm text-ink-500">
             {ar
-              ? "ترفع منه الموظفات الطلبات الجديدة في تبويب الدور أو الفرع، ويتابعن حالتها (طلبات آخر 30 يومًا). لا يحتاج تسجيل دخول، ويظهر أيضًا كبطاقة في صفحة «الأنظمة الإدارية» للموظفين."
-              : "Staff add new requests under their floor or branch and follow their status (the last 30 days). No sign-in needed; it is also a card on the staff «Administrative systems» page."}
+              ? "ترفع منه الموظفات الطلبات الجديدة في تبويب الدور أو الفرع، ويغيّرن حالتها (طلبات آخر 30 يومًا). لا يحتاج تسجيل دخول، ويظهر أيضًا كبطاقة في صفحة «الأنظمة الإدارية» للموظفين."
+              : "Staff add new requests under their floor or branch and change their status (the last 30 days). No sign-in needed; it is also a card on the staff «Administrative systems» page."}
           </p>
           {path ? (
             <div className="mt-4 space-y-3">

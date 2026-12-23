@@ -8,7 +8,6 @@ import {
   SEHHA_KINDS,
   SEHHA_STATUSES,
   SEHHA_TABS,
-  hijriOf,
   type SehhaRequest,
   type SehhaStatus,
   type SehhaTab,
@@ -16,6 +15,8 @@ import {
 import { deleteSehhaRequestAction, saveSehhaRequestAction, setSehhaStatusAction } from "@/lib/sehhaActions";
 import { periodRange, riyadhDay, PERIODS, type Period } from "@/lib/bookingPeriod";
 import type { SehhaText } from "@/lib/sehhaText";
+import { DoctorPicker, bareName } from "./DoctorPicker";
+import { DateField, type DateValue } from "./DateField";
 
 type Role = "staff" | "supervisor" | "admin";
 
@@ -297,11 +298,14 @@ export function SehhaBoard({
                       </span>
                     </td>
                     <td className="px-3 py-2.5">
-                      {manage ? (
-                        <QuickStatus r={r} linkKey={linkKey} t={t} onDone={(ok) => (ok ? saved(t.saved) : setFlash(t.errors.server))} />
-                      ) : (
-                        <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_STYLE[r.status]}`}>{t.statuses[r.status]}</span>
-                      )}
+                      <QuickStatus
+                        r={r}
+                        staff={!manage}
+                        linkKey={linkKey}
+                        t={t}
+                        onNeedName={() => setOpen(r.id)}
+                        onDone={(ok) => (ok ? saved(t.saved) : setFlash(t.errors.server))}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -374,24 +378,50 @@ export function SehhaBoard({
   );
 }
 
-/** The status in the table, changed in place (supervisor / control panel). */
-function QuickStatus({ r, linkKey, t, onDone }: { r: SehhaRequest; linkKey?: string; t: SehhaText; onDone: (ok: boolean) => void }) {
+/** The statuses one may choose: «سجل سابق» only to put an imported record back (not the staff). */
+const choices = (r: SehhaRequest, staff: boolean) => SEHHA_STATUSES.filter((s) => s !== "archived" || r.status === "archived" || (r.importKey && !staff));
+
+/** The status in the table, changed in place. The staff's changes carry their name: asked for in the details the first time. */
+function QuickStatus({
+  r,
+  staff,
+  linkKey,
+  t,
+  onNeedName,
+  onDone,
+}: {
+  r: SehhaRequest;
+  staff: boolean;
+  linkKey?: string;
+  t: SehhaText;
+  onNeedName: () => void;
+  onDone: (ok: boolean) => void;
+}) {
   const [busy, setBusy] = useState(false);
+  // The choice shows at once, until the refreshed list brings it.
+  const [chosen, setChosen] = useState<SehhaStatus | null>(null);
+  useEffect(() => setChosen(null), [r.updatedAt, r.status]);
+  const shown = chosen ?? r.status;
   return (
     <select
-      value={r.status}
+      value={shown}
       disabled={busy}
       aria-label={`${t.changeStatus}: ${r.patientName}`}
       onClick={(e) => e.stopPropagation()}
       onChange={async (e) => {
+        const status = e.target.value as SehhaStatus;
+        const by = store.get(NAME_KEY).trim();
+        if (staff && by.length < 2) return onNeedName();
         setBusy(true);
-        const result = await setSehhaStatusAction({ key: linkKey, id: r.id, status: e.target.value, by: store.get(NAME_KEY) }).catch(() => ({ ok: false }));
+        setChosen(status);
+        const result = await setSehhaStatusAction({ key: linkKey, id: r.id, status, by }).catch(() => ({ ok: false }));
         setBusy(false);
+        if (!result.ok) setChosen(null);
         onDone(result.ok);
       }}
-      className={`cursor-pointer rounded-full border-0 py-1 pe-7 ps-2.5 text-xs font-bold focus:ring-2 focus:ring-primary-300 disabled:opacity-50 ${STATUS_STYLE[r.status]}`}
+      className={`cursor-pointer rounded-full border-0 py-1 pe-7 ps-2.5 text-xs font-bold focus:ring-2 focus:ring-primary-300 disabled:opacity-50 ${STATUS_STYLE[shown]}`}
     >
-      {SEHHA_STATUSES.filter((s) => s !== "archived" || r.importKey).map((s) => (
+      {choices(r, staff).map((s) => (
         <option key={s} value={s} className="bg-white text-ink-900">
           {t.statuses[s]}
         </option>
@@ -499,39 +529,49 @@ function RequestForm({
   onSaved: () => void;
 }) {
   const today = riyadhDay(new Date());
+  // By name, not by title (د. / أ.د.).
+  const sorted = useMemo(() => [...new Set(doctors)].sort((a, b) => bareName(a).localeCompare(bareName(b), "ar")), [doctors]);
   const [v, setV] = useState(() => ({
     tab: request?.tab ?? tab,
     entryDate: request?.entryDate ?? today,
     fileNo: request?.fileNo ?? "",
     patientName: request?.patientName ?? "",
     nationalId: request?.nationalId || request?.raw?.nationalId || "",
-    birthDate: request ? dmy(request.birthDate) || request.raw?.birthDate || "" : "",
+    birthDate: request?.birthDate ?? "",
     profession: request?.profession ?? "",
     employer: request?.employer ?? "",
-    doctor: request?.doctor ?? "",
+    doctor: request && request.doctor !== "—" ? request.doctor : "",
     kind: request?.kind ?? "leave",
     leaveFrom: request ? request.leaveFrom : today,
     leaveTo: request?.leaveTo ?? "",
     enteredBy: request?.enteredBy ?? "",
     notes: request?.notes ?? "",
   }));
+  // Who entered it stays as it was; the old file's records have nobody, so it's asked for.
+  const named = (request?.enteredBy.trim().length ?? 0) >= 2;
+  const [birthCal, setBirthCal] = useState<DateValue["cal"]>(request?.birthDate ? request.birthCal : "g");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    if (!request) setV((x) => ({ ...x, enteredBy: x.enteredBy || store.get(NAME_KEY) }));
-  }, [request]);
+    if (!named) setV((x) => ({ ...x, enteredBy: x.enteredBy || store.get(NAME_KEY) }));
+  }, [named]);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setSaving(true);
-    const result = await saveSehhaRequestAction({ ...v, key: linkKey, id: request?.id }).catch(() => ({ ok: false as const, error: "server" as const }));
+    const result = await saveSehhaRequestAction({ ...v, key: linkKey, id: request?.id, editor: named ? store.get(NAME_KEY) : v.enteredBy }).catch(() => ({ ok: false as const, error: "server" as const }));
     setSaving(false);
     if (!result.ok) return setError(t.errors[result.error]);
-    if (!request) store.set(NAME_KEY, v.enteredBy);
+    if (!named) store.set(NAME_KEY, v.enteredBy);
     onSaved();
   }
+
+  const birth = useMemo<DateValue>(() => ({ date: v.birthDate, cal: birthCal }), [v.birthDate, birthCal]);
+  type Day = "entryDate" | "leaveFrom" | "leaveTo";
+  const day = (k: Day): DateValue => ({ date: v[k], cal: "g" });
+  const setDay = (k: Day) => (x: DateValue) => setV((all) => ({ ...all, [k]: x.date }));
 
   const field = (k: keyof typeof v, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, hint?: string) => (
     <label className="block">
@@ -555,22 +595,30 @@ function RequestForm({
               ))}
             </select>
           </label>
-          {field("entryDate", t.col.entryDate, { type: "date", required: true, max: today })}
+          <DateField label={t.col.entryDate} value={day("entryDate")} onChange={setDay("entryDate")} t={t} required max={today} />
           {field("fileNo", t.col.fileNo, { inputMode: "numeric", dir: "ltr", maxLength: 20 })}
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="sm:col-span-3">{field("patientName", t.col.patientName, { required: true, maxLength: 80, autoComplete: "off" })}</div>
           {field("nationalId", t.col.nationalId, { required: true, inputMode: "numeric", dir: "ltr", maxLength: 20, autoComplete: "off" }, t.idHint)}
-          {field("birthDate", t.col.birthDate, { required: true, dir: "ltr", placeholder: t.birthPh, maxLength: 20, autoComplete: "off" }, t.birthHint)}
-          <label className="block">
+          <DateField
+            label={t.col.birthDate}
+            value={birth}
+            onChange={(x) => {
+              setBirthCal(x.cal);
+              setV((all) => ({ ...all, birthDate: x.date }));
+            }}
+            t={t}
+            hijri
+            required
+            min="1900-01-01"
+            max={today}
+            written={request?.raw?.birthDate}
+          />
+          <div>
             <span className="label">{t.col.doctor}</span>
-            <input value={v.doctor} onChange={set("doctor")} list="sehha-doctors" required maxLength={60} placeholder={t.doctorPh} className="input" />
-            <datalist id="sehha-doctors">
-              {doctors.map((d) => (
-                <option key={d} value={d} />
-              ))}
-            </datalist>
-          </label>
+            <DoctorPicker value={v.doctor} onChange={(doctor) => setV((x) => ({ ...x, doctor }))} doctors={sorted} t={t} />
+          </div>
           {field("profession", t.col.profession, { maxLength: 60, required: v.kind === "leave" })}
           <div className="sm:col-span-2">{field("employer", t.col.employer, { maxLength: 80, required: v.kind === "leave" })}</div>
         </div>
@@ -589,24 +637,21 @@ function RequestForm({
               </button>
             ))}
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="label">{v.kind === "leave" ? t.leaveFrom : t.visitDay}</span>
-              <input type="date" value={v.leaveFrom} onChange={set("leaveFrom")} required className="input" />
-              {v.leaveFrom && <span className="mt-1 block text-[11px] text-ink-400">{hijriOf(v.leaveFrom)} {t.hijri}</span>}
-            </label>
-            {v.kind === "leave" && (
-              <label className="block">
-                <span className="label">{t.leaveTo}</span>
-                <input type="date" value={v.leaveTo} min={v.leaveFrom} onChange={set("leaveTo")} className="input" />
-                {v.leaveTo && <span className="mt-1 block text-[11px] text-ink-400">{hijriOf(v.leaveTo)} {t.hijri}</span>}
-              </label>
-            )}
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <DateField
+              label={v.kind === "leave" ? t.leaveFrom : t.visitDay}
+              value={day("leaveFrom")}
+              onChange={setDay("leaveFrom")}
+              t={t}
+              required
+              written={request?.raw?.leave}
+            />
+            {v.kind === "leave" && <DateField label={t.leaveTo} value={day("leaveTo")} onChange={setDay("leaveTo")} t={t} min={v.leaveFrom} />}
           </div>
         </fieldset>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          {field("enteredBy", t.col.enteredBy, { required: true, maxLength: 60, placeholder: t.enteredByPh, disabled: Boolean(request) })}
+          {field("enteredBy", t.col.enteredBy, { required: true, maxLength: 60, placeholder: t.enteredByPh, disabled: named })}
           <label className="block sm:col-span-2">
             <span className="label">{t.col.notes}</span>
             <textarea value={v.notes} onChange={set("notes")} maxLength={300} rows={2} className="input" />
@@ -662,10 +707,11 @@ function Details({
   async function update() {
     setBusy(true);
     setError("");
+    // Remembered at once: the next change may come before this one is answered.
+    if (by.trim()) store.set(NAME_KEY, by.trim());
     const result = await setSehhaStatusAction({ key: linkKey, id: r.id, status, note, by }).catch(() => ({ ok: false }));
     setBusy(false);
     if (!result.ok) return setError(t.errors.server);
-    if (by) store.set(NAME_KEY, by);
     setNote("");
     onChanged(false);
   }
@@ -688,18 +734,7 @@ function Details({
     [t.col.employer, r.employer ?? "—"],
     [t.col.doctor, r.doctor],
     [t.col.kind, t.kinds[r.kind]],
-    [
-      t.col.leave,
-      <span key="l">
-        <Leave r={r} t={t} />
-        {r.leaveFrom && (
-          <span className="block text-[11px] text-ink-400">
-            {hijriOf(r.leaveFrom)}
-            {r.leaveTo && ` ← ${hijriOf(r.leaveTo)}`} {t.hijri}
-          </span>
-        )}
-      </span>,
-    ],
+    [t.col.leave, <Leave key="l" r={r} t={t} />],
     [t.col.enteredBy, r.enteredBy || "—"],
     [t.col.notes, r.notes ?? "—"],
   ];
@@ -724,40 +759,40 @@ function Details({
         ))}
       </dl>
 
-      {manage && (
-        <div className="mt-5 rounded-2xl bg-ink-50/60 p-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block">
-              <span className="label">{t.changeStatus}</span>
-              <select value={status} onChange={(e) => setStatus(e.target.value as SehhaStatus)} className="input">
-                {SEHHA_STATUSES.filter((s) => s !== "archived" || r.importKey).map((s) => (
-                  <option key={s} value={s}>
-                    {t.statuses[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="label">{t.yourName}</span>
-              <input value={by} onChange={(e) => setBy(e.target.value)} maxLength={60} className="input" />
-            </label>
-            <label className="block">
-              <span className="label">{t.note}</span>
-              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className="input" />
-            </label>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <button type="button" onClick={update} disabled={busy || (status === r.status && !note.trim())} className="btn-primary">
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-              {t.apply}
-            </button>
+      <div className="mt-5 rounded-2xl bg-ink-50/60 p-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block">
+            <span className="label">{t.changeStatus}</span>
+            <select value={status} onChange={(e) => setStatus(e.target.value as SehhaStatus)} className="input">
+              {choices(r, !manage).map((s) => (
+                <option key={s} value={s}>
+                  {t.statuses[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="label">{t.yourName}</span>
+            <input value={by} onChange={(e) => setBy(e.target.value)} maxLength={60} required={!manage} className="input" />
+          </label>
+          <label className="block">
+            <span className="label">{t.note}</span>
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className="input" />
+          </label>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onClick={update} disabled={busy || (status === r.status && !note.trim()) || (!manage && by.trim().length < 2)} className="btn-primary">
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {t.apply}
+          </button>
+          {manage && (
             <button type="button" onClick={remove} disabled={busy} className="inline-flex items-center gap-1.5 text-sm font-bold text-accent-800 hover:underline">
               <Trash2 className="h-4 w-4" />
               {t.delete}
             </button>
-          </div>
+          )}
         </div>
-      )}
+      </div>
       {error && (
         <p role="alert" className="mt-3 text-sm font-bold text-accent-800">
           {error}
