@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, BookUser, ExternalLink, FolderOpen } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookUser, ClipboardPlus, ExternalLink, FolderOpen } from "lucide-react";
 import type { ReactNode } from "react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { formsKeyRole } from "@/lib/archive";
 import { getDocCategories, getSettings, getStaffDocuments } from "@/lib/db";
 import { getPriceList } from "@/lib/prices";
 import { documentsText } from "@/lib/documentsText";
+import { sehhaText } from "@/lib/sehhaText";
 import { isNewDocument } from "@/lib/documents";
 import { clinicSystems } from "@/lib/clinicSystems";
 import { SYSTEM_ICONS } from "@/components/SystemIcons";
@@ -62,6 +63,14 @@ export default async function SystemsHubPage({ params }: { params: { locale: str
 
   const cards: Card[] = [
     { key: "forms", title: t.forms, hint: t.formsHint, icon: <FolderOpen className={iconClass} />, href: `/forms/${params.key}` },
+    // The Sehha platform requests: the supervisor's full page on their own key, the staff link otherwise.
+    {
+      key: "sehha",
+      title: sehhaText(locale).title,
+      hint: sehhaText(locale).hint,
+      icon: <ClipboardPlus className={iconClass} />,
+      href: role === "supervisor" ? `/sehha/${params.key}` : settings.sehhaKey ? `/sehha/${settings.sehhaKey}` : undefined,
+    },
     ...categories.map((c): Card => {
       const inSection = documents.filter((d) => d.category === c.id);
       const count = inSection.length;
