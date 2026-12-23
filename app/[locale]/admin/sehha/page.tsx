@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { CheckCircle2, ExternalLink, Link2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, FileSpreadsheet, Link2, ShieldCheck } from "lucide-react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { requireAdminPage } from "@/lib/adminSession";
 import { getDoctors, getSettings } from "@/lib/db";
 import { readSehha } from "@/lib/sehha";
 import { sehhaText } from "@/lib/sehhaText";
-import { generateSehhaKeyAction } from "@/lib/sehhaActions";
+import { deleteImportedSehhaAction, generateSehhaKeyAction, importSehhaAction } from "@/lib/sehhaActions";
 import { supervisorText } from "@/lib/supervisorText";
 import { CopyField } from "@/components/admin/CopyField";
 import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
@@ -15,7 +15,7 @@ import { SehhaBoard } from "@/components/sehha/SehhaBoard";
 export const dynamic = "force-dynamic";
 
 /** Control Panel → طلبات منصة صحة: every request, the staff link, and the Excel file. */
-export default async function SehhaAdminPage({ params, searchParams }: { params: { locale: string }; searchParams: { saved?: string } }) {
+export default async function SehhaAdminPage({ params, searchParams }: { params: { locale: string }; searchParams: Record<string, string | undefined> }) {
   await requireAdminPage(params.locale, "/sehha");
   const locale: Locale = isLocale(params.locale) ? params.locale : defaultLocale;
   const ar = locale === "ar";
@@ -27,6 +27,10 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const path = settings.sehhaKey ? localePath(locale, `/sehha/${settings.sehhaKey}`) : "";
+  const old = searchParams.old === "1";
+  const archivedCount = requests.filter((r) => r.status === "archived").length;
+  const imported = requests.filter((r) => r.importKey && r.status === "archived" && !r.history.length).length;
+  const n = (v?: string) => Number(v ?? 0).toLocaleString("en-US");
 
   return (
     <div className="container-x py-10">
@@ -36,6 +40,25 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
         <p role="status" className="mt-4 flex items-center gap-2 rounded-lg bg-primary-100 px-4 py-2.5 text-sm font-bold text-ink-900">
           <CheckCircle2 className="h-4 w-4" />
           {ar ? "تم إنشاء رابط جديد للموظفات، والرابط السابق لم يعد يعمل." : "A new staff link was created; the old one no longer works."}
+        </p>
+      )}
+
+      {searchParams.imported !== undefined && (
+        <p role="status" className="mt-4 rounded-lg bg-primary-100 px-4 py-2.5 text-sm font-bold text-ink-900">
+          {ar
+            ? `تم استيراد ${n(searchParams.imported)} سجلًا جديدًا (قُرئ من الملف ${n(searchParams.read)}؛ المكرر سابقًا لا يُضاف مرة ثانية). ${n(searchParams.partial)} منها فيه خانات لم تُفهم (تاريخ أو هوية)، فبقيت كما كُتبت في الملف.`
+            : `Imported ${n(searchParams.imported)} new records (${n(searchParams.read)} read from the file; ones imported before aren't added twice). ${n(searchParams.partial)} have cells that couldn't be read (a date or an ID), kept as written.`}
+        </p>
+      )}
+      {searchParams.removed !== undefined && (
+        <p role="status" className="mt-4 rounded-lg bg-primary-100 px-4 py-2.5 text-sm font-bold text-ink-900">
+          {ar ? `حُذف ${n(searchParams.removed)} سجلًا مستوردًا.` : `Removed ${n(searchParams.removed)} imported records.`}
+        </p>
+      )}
+      {searchParams.error && (
+        <p role="alert" className="mt-4 flex items-center gap-2 rounded-lg bg-accent-100 px-4 py-2.5 text-sm font-bold text-ink-900">
+          <AlertTriangle className="h-4 w-4" />
+          {ar ? "تعذّرت قراءة الملف: ارفع ملف Excel (.xlsx) فيه أوراق الأدوار وعمود «اسم المريض»." : "The file couldn't be read: upload an Excel file (.xlsx) with the floors' sheets and a «اسم المريض» column."}
         </p>
       )}
 
@@ -90,8 +113,42 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
         </section>
       </div>
 
+      <section className="card mt-4 p-6">
+        <h2 className="flex items-center gap-2 font-bold text-ink-900">
+          <FileSpreadsheet className="h-5 w-5 text-primary-600" />
+          {ar ? "استيراد الملف السابق" : "Import the old spreadsheet"}
+        </h2>
+        <p className="mt-1 max-w-3xl text-sm text-ink-500">
+          {ar
+            ? "ارفع ملف «بيانات المراجعين لمنصة صحة» (Excel): تُقرأ كل أوراقه (الدور الثالث والرابع والخامس وفرع الخميس) وتُضاف بحالة «سجل سابق». التواريخ الهجرية والميلادية وأرقام Excel تُحوَّل تلقائيًا، وما لا يُفهم يبقى كما كُتب. استيراد الملف نفسه مرة ثانية لا يكرر شيئًا."
+            : "Upload the «بيانات المراجعين لمنصة صحة» Excel file: all its sheets (3rd, 4th, 5th floor, Khamis) are read and added as «Old record». Hijri, Gregorian and Excel dates are converted; what can't be read is kept as written. Importing the same file again adds nothing twice."}
+        </p>
+        <form action={importSehhaAction} className="mt-4 flex flex-wrap items-end gap-2">
+          <input type="hidden" name="locale" value={locale} />
+          <input type="file" name="file" required accept=".xlsx" className="input min-w-0 max-w-sm flex-1 text-xs" />
+          <ConfirmSubmit label={ar ? "استيراد" : "Import"} confirmText={ar ? "استيراد سجلات الملف؟" : "Import the file's records?"} className="btn-primary" />
+        </form>
+        {imported > 0 && (
+          <form action={deleteImportedSehhaAction} className="mt-3">
+            <input type="hidden" name="locale" value={locale} />
+            <ConfirmSubmit
+              label={ar ? `حذف السجلات المستوردة (${n(String(imported))})` : `Remove the imported records (${n(String(imported))})`}
+              confirmText={ar ? "حذف كل السجلات المستوردة التي لم تُعدَّل؟ (الطلبات الجديدة لا تتأثر)" : "Remove every imported record nobody changed? (New requests aren't affected.)"}
+              className="text-xs font-bold text-accent-800 underline"
+            />
+          </form>
+        )}
+      </section>
+
       <div className="mt-8">
-        <SehhaBoard requests={requests} role="admin" doctors={names} exportHref="/api/sehha/export" t={t} />
+        <SehhaBoard
+          requests={old ? requests : requests.filter((r) => r.status !== "archived")}
+          role="admin"
+          doctors={names}
+          exportHref="/api/sehha/export"
+          archived={{ count: archivedCount, shown: old, href: localePath(locale, `/admin/sehha${old ? "" : "?old=1"}`) }}
+          t={t}
+        />
       </div>
     </div>
   );

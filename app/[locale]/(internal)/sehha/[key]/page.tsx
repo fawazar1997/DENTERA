@@ -22,7 +22,7 @@ export const metadata: Metadata = {
  * The Sehha platform requests through a private link: the staff's (enter new requests and
  * follow the last 30 days) or the supervisor's (everything, statuses, Excel). A wrong key gets a 404.
  */
-export default async function SehhaPage({ params }: { params: { locale: string; key: string } }) {
+export default async function SehhaPage({ params, searchParams }: { params: { locale: string; key: string }; searchParams: { old?: string } }) {
   const locale: Locale = isLocale(params.locale) ? params.locale : defaultLocale;
   const role = await sehhaRole(params.key);
   if (!role) notFound();
@@ -32,7 +32,11 @@ export default async function SehhaPage({ params }: { params: { locale: string; 
   const [{ requests }, doctors] = await Promise.all([readSehha(), getDoctors().catch(() => [])]);
   const since = Date.now() - STAFF_DAYS * 86_400_000;
   // The staff link only carries the recent requests; the rest never leave the server.
-  const shown = role === "staff" ? requests.filter((r) => Date.parse(r.createdAt) >= since) : requests;
+  // The supervisor sees the old spreadsheet's records on request (thousands of rows).
+  const old = searchParams.old === "1";
+  const archivedCount = requests.filter((r) => r.status === "archived").length;
+  const shown =
+    role === "staff" ? requests.filter((r) => Date.parse(r.createdAt) >= since) : old ? requests : requests.filter((r) => r.status !== "archived");
   const names = doctors.filter((d) => d.active).map((d) => (ar ? d.nameAr : d.nameEn)).sort((a, b) => a.localeCompare(b, ar ? "ar" : "en"));
   const other = ar ? "en" : "ar";
   const Back = ar ? ArrowRight : ArrowLeft;
@@ -71,6 +75,7 @@ export default async function SehhaPage({ params }: { params: { locale: string; 
           linkKey={params.key}
           doctors={names}
           exportHref={role === "supervisor" ? `/api/sehha/export?key=${encodeURIComponent(params.key)}` : undefined}
+          archived={role === "supervisor" ? { count: archivedCount, shown: old, href: localePath(locale, `/sehha/${params.key}${old ? "" : "?old=1"}`) } : undefined}
           t={t}
         />
       </main>

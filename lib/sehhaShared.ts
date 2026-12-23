@@ -8,7 +8,8 @@ export type SehhaTab = (typeof SEHHA_TABS)[number];
 export const SEHHA_KINDS = ["leave", "visit"] as const;
 export type SehhaKind = (typeof SEHHA_KINDS)[number];
 
-export const SEHHA_STATUSES = ["new", "doctor", "fix", "issued", "rejected"] as const;
+/** archived: a record imported from the old spreadsheet. */
+export const SEHHA_STATUSES = ["new", "doctor", "fix", "issued", "rejected", "archived"] as const;
 export type SehhaStatus = (typeof SEHHA_STATUSES)[number];
 /** Statuses where whoever entered the request may still change it. */
 export const SEHHA_EDITABLE: SehhaStatus[] = ["new", "fix"];
@@ -43,6 +44,10 @@ export type SehhaRequest = {
   notes?: string;
   status: SehhaStatus;
   history: SehhaHistory[];
+  /** Imported from the old spreadsheet (its key, so importing the file again adds nothing twice). */
+  importKey?: string;
+  /** Imported cells that couldn't be read as dates or an ID, kept as written (the field is then empty). */
+  raw?: { entryDate?: string; birthDate?: string; leave?: string; nationalId?: string };
 };
 
 /** How far back the staff link shows requests (the supervisor and the control panel see all). */
@@ -85,6 +90,7 @@ export const isDay = (v: string | undefined): v is string => /^\d{4}-\d{2}-\d{2}
 
 /** A Gregorian day in Hijri (Umm al-Qura), e.g. 1446/06/12. */
 export function hijriOf(day: string): string {
+  if (!isDay(day)) return "";
   try {
     const parts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).formatToParts(
       new Date(`${day}T12:00:00Z`)
@@ -167,4 +173,18 @@ export function checkSehhaInput(input: SehhaInput, today: string): { ok: true; v
       ...(notes ? { notes } : {}),
     },
   };
+}
+
+/** A Hijri date (Umm al-Qura) as a Gregorian day YYYY-MM-DD, or null if it isn't one. */
+export function gregorianOfHijri(y: number, m: number, d: number): string | null {
+  if (y < 1300 || y > 1500 || m < 1 || m > 12 || d < 1 || d > 30) return null;
+  // An estimate (the Hijri year is ~354.37 days, from 16 July 622), then the exact day nearby.
+  const approx = Date.UTC(622, 6, 16) + ((y - 1) * 354.367 + (m - 1) * 29.53 + (d - 1)) * 86_400_000;
+  const target = `${y}/${String(m).padStart(2, "0")}/${String(d).padStart(2, "0")}`;
+  for (let k = 0; k <= 40; k++)
+    for (const sign of k ? [1, -1] : [1]) {
+      const day = new Date(approx + sign * k * 86_400_000).toISOString().slice(0, 10);
+      if (hijriOf(day) === target) return day;
+    }
+  return null;
 }

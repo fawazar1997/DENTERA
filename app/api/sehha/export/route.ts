@@ -42,16 +42,16 @@ export async function GET(request: NextRequest) {
   ];
   const row = (r: SehhaRequest) => ({
     cells: [
-      dmy(r.entryDate),
+      r.entryDate ? dmy(r.entryDate) : r.raw?.entryDate ?? "",
       r.fileNo ?? "",
       r.patientName,
-      r.nationalId,
-      `${dmy(r.birthDate)} ${r.birthCal === "h" ? "هـ" : "م"}`,
+      r.nationalId || r.raw?.nationalId || "",
+      r.birthDate ? `${dmy(r.birthDate)} ${r.birthCal === "h" ? "هـ" : "م"}` : r.raw?.birthDate ?? "",
       r.profession ?? "",
       r.employer ?? "",
       r.doctor,
       t.kinds[r.kind],
-      r.leaveTo ? `${dmy(r.leaveFrom)} - ${dmy(r.leaveTo)}` : dmy(r.leaveFrom),
+      !r.leaveFrom ? r.raw?.leave ?? "" : r.leaveTo ? `${dmy(r.leaveFrom)} - ${dmy(r.leaveTo)}` : dmy(r.leaveFrom),
       r.enteredBy,
       r.notes ?? "",
       t.statuses[r.status],

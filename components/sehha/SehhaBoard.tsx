@@ -20,6 +20,7 @@ import type { SehhaText } from "@/lib/sehhaText";
 type Role = "staff" | "supervisor" | "admin";
 
 const NAME_KEY = "dentera-sehha-name";
+const PAGE = 200;
 const TAB_KEY = "dentera-sehha-tab";
 
 export const STATUS_STYLE: Record<SehhaStatus, string> = {
@@ -28,6 +29,7 @@ export const STATUS_STYLE: Record<SehhaStatus, string> = {
   fix: "bg-accent-100 text-accent-800",
   issued: "bg-ink-900 text-white",
   rejected: "bg-ink-100 text-ink-600",
+  archived: "bg-white text-ink-500 ring-1 ring-ink-200",
 };
 
 const store = {
@@ -49,6 +51,7 @@ const store = {
 
 /** 2026-12-05 → 5/12/2026 */
 const dmy = (day: string) => {
+  if (!day) return "";
   const [y, m, d] = day.split("-");
   return `${Number(d)}/${Number(m)}/${y}`;
 };
@@ -60,9 +63,12 @@ export function SehhaBoard({
   linkKey,
   doctors,
   exportHref,
+  archived,
   t,
 }: {
   requests: SehhaRequest[];
+  /** The old spreadsheet's records: how many, whether they're shown, and the link that switches. */
+  archived?: { count: number; shown: boolean; href: string };
   role: Role;
   /** The private link's key (none in the control panel). */
   linkKey?: string;
@@ -84,6 +90,9 @@ export function SehhaBoard({
   const [form, setForm] = useState<{ request?: SehhaRequest } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [flash, setFlash] = useState("");
+  // Thousands of old records: drawn a page at a time.
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => setLimit(PAGE), [tab, query, status, kind, period, dateFrom, dateTo]);
 
   // The staff's floor is remembered on the device.
   useEffect(() => {
@@ -106,6 +115,7 @@ export function SehhaBoard({
           !q ||
           r.patientName.toLowerCase().includes(q) ||
           r.nationalId.toLowerCase().includes(q) ||
+          (r.raw?.nationalId ?? "").toLowerCase().includes(q) ||
           (r.fileNo ?? "").includes(q) ||
           r.doctor.toLowerCase().includes(q)
       );
@@ -166,6 +176,11 @@ export function SehhaBoard({
           </div>
         </div>
         {!manage && <p className="mt-3 text-xs text-ink-500">{t.staffHint}</p>}
+        {archived && archived.count > 0 && (
+          <a href={archived.href} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink-50 px-3 py-1.5 text-xs font-bold text-ink-700 hover:bg-ink-100">
+            {archived.shown ? t.hideArchived : `${t.showArchived} (${archived.count})`}
+          </a>
+        )}
 
         <div className="mt-4 flex flex-wrap gap-2">
           {SEHHA_STATUSES.map((s) => (
@@ -254,14 +269,14 @@ export function SehhaBoard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-50">
-                {results.map((r) => (
+                {results.slice(0, limit).map((r) => (
                   <tr key={r.id} onClick={() => setOpen(r.id)} className="cursor-pointer hover:bg-primary-50/40">
                     {tab === "all" && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-ink-500">{t.tabs[r.tab]}</td>}
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{dmy(r.entryDate)}</td>
                     <td className="px-3 py-2.5 tabular-nums">{r.fileNo ?? "—"}</td>
                     <td className="min-w-[12rem] px-3 py-2.5 font-semibold text-ink-900">{r.patientName}</td>
                     <td className="px-3 py-2.5 tabular-nums" dir="ltr">
-                      {r.nationalId}
+                      <Id r={r} />
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
                       <Birth r={r} t={t} />
@@ -284,7 +299,7 @@ export function SehhaBoard({
 
           {/* Phones and tablets: one card per request. */}
           <ul className="card divide-y divide-ink-100 overflow-hidden lg:hidden">
-            {results.map((r) => (
+            {results.slice(0, limit).map((r) => (
               <li key={r.id}>
                 <button type="button" onClick={() => setOpen(r.id)} className="block w-full px-4 py-3 text-start hover:bg-primary-50/40">
                   <div className="flex items-start justify-between gap-3">
@@ -296,13 +311,20 @@ export function SehhaBoard({
                   </p>
                   <p className="mt-0.5 text-xs text-ink-400">
                     {tab === "all" && `${t.tabs[r.tab]} · `}
-                    <span dir="ltr">{r.nationalId}</span>
+                    <span dir="ltr">
+                      <Id r={r} />
+                    </span>
                     {r.fileNo && ` · ${t.col.fileNo} ${r.fileNo}`} · {r.enteredBy}
                   </p>
                 </button>
               </li>
             ))}
           </ul>
+          {results.length > limit && (
+            <button type="button" onClick={() => setLimit((n) => n + PAGE)} className="btn-outline mx-auto flex">
+              {t.more} ({results.length - limit})
+            </button>
+          )}
         </>
       )}
 
@@ -338,7 +360,17 @@ export function SehhaBoard({
   );
 }
 
+/** A cell of the old spreadsheet that couldn't be read, as it was written. */
+function AsWritten({ text }: { text?: string }) {
+  return text ? <span className="italic text-ink-500">{text}</span> : <>—</>;
+}
+
+function Id({ r }: { r: SehhaRequest }) {
+  return r.nationalId ? <>{r.nationalId}</> : <AsWritten text={r.raw?.nationalId} />;
+}
+
 function Birth({ r, t }: { r: SehhaRequest; t: SehhaText }) {
+  if (!r.birthDate) return <AsWritten text={r.raw?.birthDate} />;
   return (
     <>
       {dmy(r.birthDate)} <span className="text-[11px] text-ink-400">{r.birthCal === "h" ? t.hijri : t.greg}</span>
@@ -347,6 +379,7 @@ function Birth({ r, t }: { r: SehhaRequest; t: SehhaText }) {
 }
 
 function Leave({ r, t }: { r: SehhaRequest; t: SehhaText }) {
+  if (!r.leaveFrom) return <AsWritten text={r.raw?.leave} />;
   const n = span(r.leaveFrom, r.leaveTo);
   return (
     <span className="tabular-nums">
@@ -413,13 +446,13 @@ function RequestForm({
     entryDate: request?.entryDate ?? today,
     fileNo: request?.fileNo ?? "",
     patientName: request?.patientName ?? "",
-    nationalId: request?.nationalId ?? "",
-    birthDate: request ? dmy(request.birthDate) : "",
+    nationalId: request?.nationalId || request?.raw?.nationalId || "",
+    birthDate: request ? dmy(request.birthDate) || request.raw?.birthDate || "" : "",
     profession: request?.profession ?? "",
     employer: request?.employer ?? "",
     doctor: request?.doctor ?? "",
     kind: request?.kind ?? "leave",
-    leaveFrom: request?.leaveFrom ?? today,
+    leaveFrom: request ? request.leaveFrom : today,
     leaveTo: request?.leaveTo ?? "",
     enteredBy: request?.enteredBy ?? "",
     notes: request?.notes ?? "",
@@ -590,7 +623,7 @@ function Details({
     [t.col.tab, t.tabs[r.tab]],
     [t.col.entryDate, dmy(r.entryDate)],
     [t.col.fileNo, r.fileNo ?? "—"],
-    [t.col.nationalId, <span key="id" dir="ltr">{r.nationalId}</span>],
+    [t.col.nationalId, <span key="id" dir="ltr"><Id r={r} /></span>],
     [t.col.birthDate, <Birth key="b" r={r} t={t} />],
     [t.col.profession, r.profession ?? "—"],
     [t.col.employer, r.employer ?? "—"],
@@ -600,10 +633,12 @@ function Details({
       t.col.leave,
       <span key="l">
         <Leave r={r} t={t} />
-        <span className="block text-[11px] text-ink-400">
-          {hijriOf(r.leaveFrom)}
-          {r.leaveTo && ` ← ${hijriOf(r.leaveTo)}`} {t.hijri}
-        </span>
+        {r.leaveFrom && (
+          <span className="block text-[11px] text-ink-400">
+            {hijriOf(r.leaveFrom)}
+            {r.leaveTo && ` ← ${hijriOf(r.leaveTo)}`} {t.hijri}
+          </span>
+        )}
       </span>,
     ],
     [t.col.enteredBy, r.enteredBy],

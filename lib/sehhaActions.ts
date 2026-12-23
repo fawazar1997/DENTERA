@@ -23,6 +23,8 @@ import {
   type SehhaStatus,
 } from "./sehha";
 import { randomBytes } from "node:crypto";
+import { readAllSheets } from "./spreadsheet";
+import { importSheets } from "./sehhaImport";
 
 // Control Panel → طلبات منصة صحة, the supervisor's link and the staff link.
 
@@ -74,6 +76,8 @@ export async function saveSehhaRequestAction(input: SehhaInput & { key?: string;
       };
       // Optional fields cleared in the form are removed.
       for (const k of ["fileNo", "profession", "employer", "leaveTo", "notes"] as const) if (!(k in checked.value)) delete next[k];
+      // Everything is checked now: an imported record's unread cells are no longer needed.
+      delete next.raw;
       return { next: { requests: file.requests.map((r) => (r.id === found.id ? next : r)) }, result: { ok: true } };
     });
     if (result.ok && role !== "staff") await logActivity(role === "admin" ? await adminUser() : "supervisor", SECTION, input.id ? "update" : "create", undefined);
@@ -135,4 +139,58 @@ export async function generateSehhaKeyAction(form: FormData) {
   done();
   const locale = String(form.get("locale") ?? "");
   redirect(localePath(isLocale(locale) ? locale : defaultLocale, "/admin/sehha?saved=link"));
+}
+
+function adminBack(form: FormData, query: string): never {
+  const locale = String(form.get("locale") ?? "");
+  redirect(localePath(isLocale(locale) ? locale : defaultLocale, `/admin/sehha?${query}`));
+}
+
+async function requireSehhaAdmin() {
+  const user = await sessionUser(cookies().get(SESSION_COOKIE)?.value);
+  if (!user || !canUseSection(user, SECTION)) throw new Error("Unauthorized");
+  return user;
+}
+
+/**
+ * Control panel: imports the old spreadsheet (all its sheets) as «سجل سابق» records. Rows already
+ * imported are skipped, so the same file can be imported again safely.
+ */
+export async function importSehhaAction(form: FormData) {
+  const user = await requireSehhaAdmin();
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size || file.size > 8 * 1024 * 1024) adminBack(form, "error=file");
+  let parsed: ReturnType<typeof importSheets>;
+  try {
+    parsed = importSheets(readAllSheets(new Uint8Array(await (file as File).arrayBuffer())), new Date().toISOString());
+  } catch {
+    adminBack(form, "error=file");
+  }
+  if (!parsed!.requests.length) adminBack(form, "error=empty");
+  const added = await changeSehha((data) => {
+    const seen = new Set(data.requests.map((r) => r.importKey).filter(Boolean));
+    const fresh = parsed.requests.filter((r) => {
+      if (!r.importKey || seen.has(r.importKey)) return false;
+      seen.add(r.importKey);
+      return true;
+    });
+    if (!fresh.length) return { next: null, result: 0 };
+    return { next: { requests: [...data.requests, ...fresh.map((r) => ({ id: newSehhaId(), ...r }))] }, result: fresh.length };
+  });
+  await logActivity(user, SECTION, "import", String(added));
+  done();
+  const partial = Object.values(parsed!.summary).reduce((n, s) => n + s.partial, 0);
+  adminBack(form, new URLSearchParams({ imported: String(added), read: String(parsed!.requests.length), partial: String(partial) }).toString());
+}
+
+/** Control panel: removes every imported («سجل سابق») record that nobody has changed since. */
+export async function deleteImportedSehhaAction(form: FormData) {
+  const user = await requireSehhaAdmin();
+  const removed = await changeSehha((data) => {
+    const keep = data.requests.filter((r) => !(r.importKey && r.status === "archived" && !r.history.length));
+    return keep.length === data.requests.length ? { next: null, result: 0 } : { next: { requests: keep }, result: data.requests.length - keep.length };
+  });
+  await logActivity(user, SECTION, "undo", String(removed));
+  done();
+  adminBack(form, `removed=${removed}`);
 }

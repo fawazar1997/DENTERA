@@ -15,11 +15,9 @@ function decodeXml(text: string): string {
     .replace(/&amp;/g, "&");
 }
 
-/**
- * The first worksheet's cells, as rows of { column letter: text }. Numbers
- * (dates included, as Excel day serials) come back as written in the file.
- */
-export function readFirstSheet(file: Uint8Array): Record<string, string>[] {
+type Zip = { text: (name: string) => string; names: string[]; shared: string[] };
+
+function openWorkbook(file: Uint8Array): Zip {
   const zip = unzipSync(file, {
     filter: (f) => /^\/?xl\/(sharedstrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/i.test(f.name),
   });
@@ -30,22 +28,23 @@ export function readFirstSheet(file: Uint8Array): Record<string, string>[] {
     const bytes = files.get(name.replace(/^\//, "").toLowerCase());
     return bytes ? strFromU8(bytes).replace(/<(\/?)[A-Za-z_][\w.-]*:(?=[A-Za-z_])/g, "<$1") : "";
   };
-
   const shared = [...text("xl/sharedStrings.xml").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((m) =>
     decodeXml(m[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g, ""))
   );
-  // The first sheet in the workbook's order (not necessarily sheet1.xml).
-  const firstId = text("xl/workbook.xml").match(/<sheet\b[^>]*\br:id="([^"]+)"/)?.[1];
-  const rels = text("xl/_rels/workbook.xml.rels");
-  const target = firstId
-    ? rels.match(new RegExp(`<Relationship\\b[^>]*Id="${firstId}"[^>]*Target="([^"]+)"`))?.[1] ??
-      rels.match(new RegExp(`<Relationship\\b[^>]*Target="([^"]+)"[^>]*Id="${firstId}"`))?.[1]
-    : undefined;
-  const sheetName = target ? `xl/${target.replace(/^\/?xl\//, "").replace(/^\//, "")}` : "";
-  const anySheet = [...files.keys()].filter((n) => n.startsWith("xl/worksheets/")).sort()[0] ?? "";
-  const sheet = (sheetName && text(sheetName)) || text("xl/worksheets/sheet1.xml") || (anySheet && text(anySheet));
-  if (!sheet) throw new Error("no-sheet");
+  return { text, names: [...files.keys()], shared };
+}
 
+/** A sheet's XML file name from its relationship id. */
+function sheetPath(zip: Zip, id: string | undefined): string {
+  if (!id) return "";
+  const rels = zip.text("xl/_rels/workbook.xml.rels");
+  const target =
+    rels.match(new RegExp(`<Relationship\\b[^>]*Id="${id}"[^>]*Target="([^"]+)"`))?.[1] ??
+    rels.match(new RegExp(`<Relationship\\b[^>]*Target="([^"]+)"[^>]*Id="${id}"`))?.[1];
+  return target ? `xl/${target.replace(/^\/?xl\//, "").replace(/^\//, "")}` : "";
+}
+
+function sheetRows(sheet: string, shared: string[]): Record<string, string>[] {
   return [...sheet.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)].map((row) => {
     const cells: Record<string, string> = {};
     let next = 0; // cells written without a reference follow the previous one
@@ -65,6 +64,35 @@ export function readFirstSheet(file: Uint8Array): Record<string, string>[] {
     }
     return cells;
   });
+}
+
+/**
+ * The first worksheet's cells, as rows of { column letter: text }. Numbers
+ * (dates included, as Excel day serials) come back as written in the file.
+ */
+export function readFirstSheet(file: Uint8Array): Record<string, string>[] {
+  const zip = openWorkbook(file);
+  // The first sheet in the workbook's order (not necessarily sheet1.xml).
+  const firstId = zip.text("xl/workbook.xml").match(/<sheet\b[^>]*\br:id="([^"]+)"/)?.[1];
+  const sheetName = sheetPath(zip, firstId);
+  const anySheet = zip.names.filter((n) => n.startsWith("xl/worksheets/")).sort()[0] ?? "";
+  const sheet = (sheetName && zip.text(sheetName)) || zip.text("xl/worksheets/sheet1.xml") || (anySheet && zip.text(anySheet));
+  if (!sheet) throw new Error("no-sheet");
+  return sheetRows(sheet, zip.shared);
+}
+
+/** Every worksheet, in the workbook's order, with its name (tab) and rows of { column letter: text }. */
+export function readAllSheets(file: Uint8Array): { name: string; rows: Record<string, string>[] }[] {
+  const zip = openWorkbook(file);
+  const out: { name: string; rows: Record<string, string>[] }[] = [];
+  for (const m of zip.text("xl/workbook.xml").matchAll(/<sheet\b([^>]*)\/?>/g)) {
+    const name = decodeXml(m[1].match(/\bname="([^"]*)"/)?.[1] ?? "").trim();
+    const path = sheetPath(zip, m[1].match(/\br:id="([^"]+)"/)?.[1]);
+    const sheet = path && zip.text(path);
+    if (sheet) out.push({ name, rows: sheetRows(sheet, zip.shared) });
+  }
+  if (!out.length) throw new Error("no-sheet");
+  return out;
 }
 
 /** A 0-based index to column letters (0 → A, 27 → AB). */

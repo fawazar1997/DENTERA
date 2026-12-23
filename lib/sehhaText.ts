@@ -24,7 +24,7 @@ const ar = {
     tab: "الدور / الفرع",
   },
   kinds: { leave: "إجازة مرضية", visit: "مشهد مراجعة" } as Record<SehhaKind, string>,
-  statuses: { new: "جديد", doctor: "بانتظار رد الطبيب", fix: "يحتاج تعديل", issued: "تم الإصدار في صحة", rejected: "مرفوض" } as Record<SehhaStatus, string>,
+  statuses: { new: "جديد", doctor: "بانتظار رد الطبيب", fix: "يحتاج تعديل", issued: "تم الإصدار في صحة", rejected: "مرفوض", archived: "سجل سابق" } as Record<SehhaStatus, string>,
   newRequest: "طلب جديد",
   editRequest: "تعديل الطلب",
   save: "حفظ",
@@ -82,6 +82,10 @@ const ar = {
   details: "تفاصيل الطلب",
   noLink: "لم يُنشأ رابط الموظفات بعد.",
   internalStaff: "داخلي — لموظفي العيادة فقط",
+  showArchived: "إظهار السجل السابق",
+  more: "عرض المزيد",
+  hideArchived: "إخفاء السجل السابق",
+  asWritten: "كما كُتب في الملف السابق",
 };
 
 const en: typeof ar = {
@@ -107,7 +111,7 @@ const en: typeof ar = {
     tab: "Floor / branch",
   },
   kinds: { leave: "Sick leave", visit: "Visit note" },
-  statuses: { new: "New", doctor: "Waiting for the doctor", fix: "Needs a fix", issued: "Issued on Sehha", rejected: "Rejected" },
+  statuses: { new: "New", doctor: "Waiting for the doctor", fix: "Needs a fix", issued: "Issued on Sehha", rejected: "Rejected", archived: "Old record" },
   newRequest: "New request",
   editRequest: "Edit request",
   save: "Save",
@@ -165,6 +169,10 @@ const en: typeof ar = {
   details: "Request details",
   noLink: "The staff link hasn't been created yet.",
   internalStaff: "Internal — clinic staff only",
+  showArchived: "Show the old records",
+  more: "Show more",
+  hideArchived: "Hide the old records",
+  asWritten: "As written in the old file",
 };
 
 export type SehhaText = typeof ar;
