@@ -186,7 +186,7 @@ export function SehhaBoard({
         )}
 
         <div className="mt-4 flex flex-wrap gap-2">
-          {SEHHA_STATUSES.map((s) => (
+          {SEHHA_STATUSES.filter((s) => s !== "archived" || archived?.shown).map((s) => (
             <button
               key={s}
               type="button"
@@ -290,6 +290,7 @@ export function SehhaBoard({
                       <QuickStatus
                         r={r}
                         staff={!manage}
+                        admin={role === "admin"}
                         linkKey={linkKey}
                         t={t}
                         onNeedName={() => setOpen(r.id)}
@@ -365,13 +366,14 @@ export function SehhaBoard({
   );
 }
 
-/** The statuses one may choose: «سجل سابق» only to put an imported record back (not the staff). */
-const choices = (r: SehhaRequest, staff: boolean) => SEHHA_STATUSES.filter((s) => s !== "archived" || r.status === "archived" || (r.importKey && !staff));
+/** The statuses one may choose: «سجل سابق» only to put an imported record back (control panel only). */
+const choices = (r: SehhaRequest, admin: boolean) => SEHHA_STATUSES.filter((s) => s !== "archived" || (admin && r.importKey));
 
 /** The status in the table, changed in place. The staff's changes carry their name: asked for in the details the first time. */
 function QuickStatus({
   r,
   staff,
+  admin,
   linkKey,
   t,
   onNeedName,
@@ -379,6 +381,7 @@ function QuickStatus({
 }: {
   r: SehhaRequest;
   staff: boolean;
+  admin: boolean;
   linkKey?: string;
   t: SehhaText;
   onNeedName: () => void;
@@ -408,7 +411,7 @@ function QuickStatus({
       }}
       className={`max-w-full cursor-pointer rounded-full border-0 py-1 pe-6 ps-2.5 text-xs font-bold focus:ring-2 focus:ring-primary-300 disabled:opacity-50 ${STATUS_STYLE[shown]}`}
     >
-      {choices(r, staff).map((s) => (
+      {choices(r, admin).map((s) => (
         <option key={s} value={s} className="bg-white text-ink-900">
           {t.statuses[s]}
         </option>
@@ -751,7 +754,7 @@ function Details({
           <label className="block">
             <span className="label">{t.changeStatus}</span>
             <select value={status} onChange={(e) => setStatus(e.target.value as SehhaStatus)} className="input">
-              {choices(r, !manage).map((s) => (
+              {choices(r, role === "admin").map((s) => (
                 <option key={s} value={s}>
                   {t.statuses[s]}
                 </option>

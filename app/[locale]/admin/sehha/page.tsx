@@ -104,8 +104,8 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
           </h2>
           <p className="mt-1 text-sm text-ink-500">
             {ar
-              ? "يرى المشرف كل الطلبات من صفحته (بطاقة «طلبات منصة صحة»)، ويغيّر حالتها ويصدّرها Excel."
-              : "The supervisor sees every request from their page (the “Sehha requests” card), changes statuses and exports to Excel."}
+              ? "يرى المشرف كل الطلبات من صفحته (بطاقة «طلبات منصة صحة»)، ويغيّر حالتها ويصدّرها Excel. السجل السابق يظهر هنا في لوحة التحكم فقط."
+              : "The supervisor sees every request from their page (the “Sehha requests” card), changes statuses and exports to Excel. The old records show only here, in the control panel."}
           </p>
           <Link href={localePath(locale, "/admin/supervisor")} className="btn-outline mt-4">
             {st.openManage}

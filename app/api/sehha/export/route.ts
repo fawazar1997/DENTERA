@@ -14,7 +14,8 @@ const dmy = (day: string) => {
 
 /**
  * The requests as an Excel file with the spreadsheet's sheets and columns (and the status):
- * for the supervisor's link (?key=) and the control panel only.
+ * for the supervisor's link (?key=) and the control panel only. The old spreadsheet's records
+ * are only in the control panel's file.
  */
 export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get("key") ?? "";
@@ -24,7 +25,8 @@ export async function GET(request: NextRequest) {
   if (!allowed) return new NextResponse("Not found", { status: 404 });
 
   const t = sehhaText("ar");
-  const { requests } = await readSehha();
+  const { requests: all } = await readSehha();
+  const requests = key ? all.filter((r) => r.status !== "archived") : all;
   const headers = [
     t.col.entryDate,
     t.col.fileNo,

@@ -37,6 +37,9 @@ async function who(key: string | undefined): Promise<"supervisor" | "staff" | "a
   return user && canUseSection(user, SECTION) ? "admin" : null;
 }
 
+/** The old spreadsheet's records are the control panel's: the private links neither see nor change them. */
+const hidden = (r: SehhaRequest, role: "supervisor" | "staff" | "admin") => role !== "admin" && r.status === "archived";
+
 const done = () => {
   revalidatePath("/[locale]/sehha/[key]", "page");
   revalidatePath("/[locale]/admin/sehha", "page");
@@ -62,6 +65,7 @@ export async function saveSehhaRequestAction(input: SehhaInput & { key?: string;
       }
       const found = file.requests.find((r) => r.id === input.id);
       if (!found) return { next: null, result: { ok: false, error: "server" } };
+      if (hidden(found, role)) return { next: null, result: { ok: false, error: "locked" } };
       const recent = Date.now() - Date.parse(found.createdAt) < STAFF_DAYS * 86_400_000;
       if (role === "staff" && (!SEHHA_EDITABLE.includes(found.status) || !recent)) return { next: null, result: { ok: false, error: "locked" } };
       // A request sent back for a fix goes back to "new" once the staff correct it.
@@ -104,7 +108,7 @@ export async function setSehhaStatusAction(input: { key?: string; id: string; st
   if (!role) return { ok: false };
   const staff = role === "staff";
   const status = SEHHA_STATUSES.find((s) => s === input.status);
-  if (!status || (staff && status === "archived")) return { ok: false };
+  if (!status || (role !== "admin" && status === "archived")) return { ok: false };
   const note = String(input.note ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || undefined;
   const name = String(input.by ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
   if (staff && name.length < 2) return { ok: false };
@@ -112,7 +116,7 @@ export async function setSehhaStatusAction(input: { key?: string; id: string; st
   const at = new Date().toISOString();
   const ok = await changeSehha((file) => {
     const found = file.requests.find((r) => r.id === input.id);
-    if (!found) return { next: null, result: false };
+    if (!found || hidden(found, role)) return { next: null, result: false };
     if (staff && Date.now() - Date.parse(found.createdAt) >= STAFF_DAYS * 86_400_000) return { next: null, result: false };
     if (found.status === status && !note) return { next: null, result: true };
     const next = { ...found, status, updatedAt: at, history: [...found.history, { at, by, status, ...(note ? { note } : {}) }] };
@@ -130,7 +134,7 @@ export async function deleteSehhaRequestAction(input: { key?: string; id: string
   const role = await who(input.key);
   if (role !== "supervisor" && role !== "admin") return { ok: false };
   const ok = await changeSehha((file) => {
-    if (!file.requests.some((r) => r.id === input.id)) return { next: null, result: false };
+    if (!file.requests.some((r) => r.id === input.id && !hidden(r, role))) return { next: null, result: false };
     return { next: { requests: file.requests.filter((r) => r.id !== input.id) }, result: true };
   }).catch(() => false);
   if (ok) {
