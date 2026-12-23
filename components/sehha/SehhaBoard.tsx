@@ -19,6 +19,8 @@ import { periodRange, riyadhDay, PERIODS, type Period } from "@/lib/bookingPerio
 import type { SehhaText } from "@/lib/sehhaText";
 import { DoctorPicker, bareName } from "./DoctorPicker";
 import { DateField, type DateValue } from "./DateField";
+import { CopyButton } from "./CopyButton";
+import { pasteDay, requestText } from "./copyText";
 
 type Role = "staff" | "supervisor" | "admin";
 
@@ -818,28 +820,33 @@ function Details({
     onChanged(true);
   }
 
-  const rows: [string, ReactNode][] = [
-    [t.col.tab, t.tabs[r.tab]],
-    [t.col.entryDate, <Entry key="e" r={r} t={t} />],
-    [t.col.fileNo, r.fileNo ?? "—"],
-    [t.col.nationalId, <span key="id" dir="ltr"><Id r={r} /></span>],
-    [t.col.birthDate, <Birth key="b" r={r} t={t} />],
-    [t.col.profession, r.profession ?? "—"],
-    [t.col.employer, r.employer ?? "—"],
-    [t.col.doctor, r.doctor],
-    [t.col.kind, t.kinds[r.kind]],
-    [t.col.leave, <Leave key="l" r={r} t={t} />],
-    ...(r.companion
-      ? ([
-          [t.companionName, r.companion.relation ? `${r.companion.name} (${t.relations[r.companion.relation]})` : r.companion.name],
-          [t.companionId, <bdi key="ci">{r.companion.nationalId}</bdi>],
-          [t.companionBirth, r.companion.birthDate ? `${dmy(r.companion.birthDate)} ${r.companion.birthCal === "h" ? t.hijri : t.greg}` : "—"],
-          [t.companionProfession, r.companion.profession ?? "—"],
-          [t.companionEmployer, r.companion.employer ?? "—"],
-        ] as [string, ReactNode][])
+  // Each detail, and what its button copies (nothing for what isn't pasted elsewhere, what
+  // couldn't be read, or an estimated date). A leave of several days copies each end.
+  const c = r.companion;
+  const leaveDays = r.leaveFrom && !r.approx?.leave ? [r.leaveFrom, ...(r.leaveTo ? [r.leaveTo] : [])] : [];
+  const rows: { label: string; value: ReactNode; copy?: string | string[] }[] = [
+    { label: t.col.patientName, value: r.patientName, copy: r.patientName },
+    { label: t.col.nationalId, value: <bdi><Id r={r} /></bdi>, copy: r.nationalId },
+    { label: t.col.birthDate, value: <Birth r={r} t={t} />, copy: pasteDay(r.birthDate) },
+    { label: t.col.fileNo, value: r.fileNo ?? "—", copy: r.fileNo },
+    { label: t.col.profession, value: r.profession ?? "—", copy: r.profession },
+    { label: t.col.employer, value: r.employer ?? "—", copy: r.employer },
+    { label: t.col.doctor, value: r.doctor, copy: r.doctor === "—" ? undefined : r.doctor },
+    { label: t.col.leave, value: <Leave r={r} t={t} />, copy: leaveDays.map(pasteDay) },
+    { label: t.col.kind, value: t.kinds[r.kind] },
+    { label: t.col.tab, value: t.tabs[r.tab] },
+    ...(c
+      ? [
+          { label: t.companionName, value: c.relation ? `${c.name} (${t.relations[c.relation]})` : c.name, copy: c.name },
+          { label: t.companionId, value: <bdi>{c.nationalId}</bdi>, copy: c.nationalId },
+          { label: t.companionBirth, value: c.birthDate ? `${dmy(c.birthDate)} ${c.birthCal === "h" ? t.hijri : t.greg}` : "—", copy: pasteDay(c.birthDate ?? "") },
+          { label: t.companionProfession, value: c.profession ?? "—", copy: c.profession },
+          { label: t.companionEmployer, value: c.employer ?? "—", copy: c.employer },
+        ]
       : []),
-    [t.col.enteredBy, r.enteredBy || "—"],
-    [t.col.notes, r.notes ?? "—"],
+    { label: t.col.entryDate, value: <Entry r={r} t={t} /> },
+    { label: t.col.enteredBy, value: r.enteredBy || "—" },
+    { label: t.col.notes, value: r.notes ?? "—", copy: r.notes },
   ];
 
   return (
@@ -852,14 +859,35 @@ function Details({
             {t.edit}
           </button>
         )}
+        <CopyButton text={requestText(r, t)} label={t.copyAll} done={t.copied}>
+          {t.copyAll}
+        </CopyButton>
       </div>
       <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        {rows.map(([k, val]) => (
-          <div key={k} className="min-w-0 border-b border-ink-50 pb-2">
-            <dt className="text-xs font-semibold text-ink-500">{k}</dt>
-            <dd className="mt-0.5 break-words text-sm font-semibold text-ink-900">{val}</dd>
-          </div>
-        ))}
+        {rows.map(({ label, value, copy }) => {
+          const values = (Array.isArray(copy) ? copy : [copy]).filter((x): x is string => Boolean(x));
+          return (
+            <div key={label} className="flex min-w-0 items-center justify-between gap-3 border-b border-ink-50 pb-2">
+              <div className="min-w-0">
+                <dt className="text-xs font-semibold text-ink-500">{label}</dt>
+                <dd className="mt-0.5 break-words text-sm font-semibold text-ink-900">{value}</dd>
+              </div>
+              {values.length > 0 && (
+                <span className="flex shrink-0 gap-1.5">
+                  {values.map((x, i) => {
+                    const end = values.length > 1 ? (i ? t.copyTo : t.copyFrom) : "";
+                    return (
+                      <span key={i} className="flex flex-col items-center">
+                        <CopyButton text={x} label={`${t.copy} ${label}${end && ` (${end})`}`} done={t.copied} />
+                        {end && <span className="text-[10px] font-bold text-ink-500">{end}</span>}
+                      </span>
+                    );
+                  })}
+                </span>
+              )}
+            </div>
+          );
+        })}
       </dl>
 
       {!locked && (
