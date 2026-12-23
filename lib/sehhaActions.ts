@@ -40,9 +40,13 @@ async function who(key: string | undefined): Promise<"supervisor" | "staff" | "a
 type Actor = "supervisor" | "staff" | "admin";
 /**
  * The old spreadsheet's records are the control panel's: the private links neither see nor change
- * them, unless the control panel shows them to the supervisor.
+ * them, unless the control panel shows them there.
  */
-const seesOld = async (role: Actor) => role === "admin" || (role === "supervisor" && (await getSettings()).sehhaOldForSupervisor === true);
+const seesOld = async (role: Actor) => {
+  if (role === "admin") return true;
+  const settings = await getSettings();
+  return (role === "supervisor" ? settings.sehhaOldForSupervisor : settings.sehhaOldForStaff) === true;
+};
 
 const done = () => {
   revalidatePath("/[locale]/sehha/[key]", "page");
@@ -224,10 +228,11 @@ export async function deleteImportedSehhaAction(form: FormData) {
   adminBack(form, `removed=${removed}`);
 }
 
-/** Control panel: shows or hides the old records in the supervisor's link. */
-export async function setSehhaOldForSupervisorAction(form: FormData) {
+/** Control panel: shows or hides the old records in the supervisor's or the staff's link. */
+export async function setSehhaOldAction(form: FormData) {
   const user = await requireSehhaAdmin();
-  await updateSettings({ sehhaOldForSupervisor: form.get("show") === "1" });
+  const show = form.get("show") === "1";
+  await updateSettings(form.get("link") === "staff" ? { sehhaOldForStaff: show } : { sehhaOldForSupervisor: show });
   await logActivity(user, SECTION, "settings", undefined);
   done();
   adminBack(form, "");

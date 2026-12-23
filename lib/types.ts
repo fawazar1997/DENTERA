@@ -121,6 +121,8 @@ export type SiteSettings = {
   sehhaKey?: string;
   /** The supervisor's link also shows the old Sehha spreadsheet's records (set in the control panel; default no). */
   sehhaOldForSupervisor?: boolean;
+  /** The same for the staff link, to look up only (default no). */
+  sehhaOldForStaff?: boolean;
   /** Home page sections switched off in the control panel. */
   hiddenHomeSections?: HomeSectionKey[];
   /** Home page section order set in the control panel. */

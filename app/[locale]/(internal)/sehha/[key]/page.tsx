@@ -32,10 +32,10 @@ export default async function SehhaPage({ params }: { params: { locale: string; 
   const [{ requests }, doctors, settings] = await Promise.all([readSehha(), getDoctors().catch(() => []), getSettings()]);
   const since = Date.now() - STAFF_DAYS * 86_400_000;
   // The staff link only carries the recent requests; the rest never leave the server.
-  // The old spreadsheet's records are the control panel's, unless it shows them to the supervisor.
-  const old = role === "supervisor" && settings.sehhaOldForSupervisor === true;
+  // The old spreadsheet's records are the control panel's, unless it shows them in this link.
+  const old = (role === "supervisor" ? settings.sehhaOldForSupervisor : settings.sehhaOldForStaff) === true;
   const current = old ? requests : requests.filter((r) => r.status !== "archived");
-  const shown = role === "staff" ? current.filter((r) => Date.parse(r.createdAt) >= since) : current;
+  const shown = role === "staff" && !old ? current.filter((r) => Date.parse(r.createdAt) >= since) : current;
   const names = doctors.filter((d) => d.active).map((d) => (ar ? d.nameAr : d.nameEn)).sort((a, b) => a.localeCompare(b, ar ? "ar" : "en"));
   const other = ar ? "en" : "ar";
   const Back = ar ? ArrowRight : ArrowLeft;

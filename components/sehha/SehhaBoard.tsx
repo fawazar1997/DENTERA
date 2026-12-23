@@ -9,6 +9,7 @@ import {
   SEHHA_RELATIONS,
   SEHHA_STATUSES,
   SEHHA_TABS,
+  STAFF_DAYS,
   type SehhaRequest,
   type SehhaStatus,
   type SehhaTab,
@@ -182,7 +183,7 @@ export function SehhaBoard({
             </button>
           </div>
         </div>
-        {!manage && <p className="mt-3 text-xs text-ink-500">{t.staffHint}</p>}
+        {!manage && <p className="mt-3 text-xs text-ink-500">{oldShown ? t.staffHintOld : t.staffHint}</p>}
         {oldShown && <p className="mt-3 text-xs text-ink-500">{t.approxHint}</p>}
         {archived && archived.count > 0 && (
           <a href={archived.href} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink-50 px-3 py-1.5 text-xs font-bold text-ink-700 hover:bg-ink-100">
@@ -295,15 +296,19 @@ export function SehhaBoard({
                       </span>
                     </td>
                     <td className="px-2 py-2.5 xl:px-3">
-                      <QuickStatus
-                        r={r}
-                        staff={!manage}
-                        admin={role === "admin"}
-                        linkKey={linkKey}
-                        t={t}
-                        onNeedName={() => setOpen(r.id)}
-                        onDone={(ok) => (ok ? saved(t.saved) : setFlash(t.errors.server))}
-                      />
+                      {viewOnly(r, role) ? (
+                        <StatusBadge r={r} t={t} />
+                      ) : (
+                        <QuickStatus
+                          r={r}
+                          staff={!manage}
+                          admin={role === "admin"}
+                          linkKey={linkKey}
+                          t={t}
+                          onNeedName={() => setOpen(r.id)}
+                          onDone={(ok) => (ok ? saved(t.saved) : setFlash(t.errors.server))}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -318,7 +323,7 @@ export function SehhaBoard({
                 <button type="button" onClick={() => setOpen(r.id)} className="block w-full px-4 py-3 text-start hover:bg-primary-50/40">
                   <div className="flex items-start justify-between gap-3">
                     <span className="min-w-0 font-bold text-ink-950">{r.patientName}</span>
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[r.status]}`}>{t.statuses[r.status]}</span>
+                    <StatusBadge r={r} t={t} />
                   </div>
                   <p className="mt-1 text-xs text-ink-500">
                     {t.kinds[r.kind]}
@@ -377,6 +382,13 @@ export function SehhaBoard({
 
 /** The statuses one may choose: «سجل سابق» only to put an imported record back (control panel only). */
 const choices = (r: SehhaRequest, admin: boolean) => SEHHA_STATUSES.filter((s) => s !== "archived" || r.status === "archived" || (admin && r.importKey));
+
+/** The staff change what is recent; anything older is only there to look up. */
+const viewOnly = (r: SehhaRequest, role: Role) => role === "staff" && Date.now() - Date.parse(r.createdAt) >= STAFF_DAYS * 86_400_000;
+
+function StatusBadge({ r, t }: { r: SehhaRequest; t: SehhaText }) {
+  return <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[r.status]}`}>{t.statuses[r.status]}</span>;
+}
 
 /** The status in the table, changed in place. The staff's changes carry their name: asked for in the details the first time. */
 function QuickStatus({
@@ -783,7 +795,8 @@ function Details({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => setBy(store.get(NAME_KEY)), []);
-  const canEdit = manage || SEHHA_EDITABLE.includes(r.status);
+  const locked = viewOnly(r, role);
+  const canEdit = manage || (!locked && SEHHA_EDITABLE.includes(r.status));
 
   async function update() {
     setBusy(true);
@@ -849,40 +862,42 @@ function Details({
         ))}
       </dl>
 
-      <div className="mt-5 rounded-2xl bg-ink-50/60 p-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block">
-            <span className="label">{t.changeStatus}</span>
-            <select value={status} onChange={(e) => setStatus(e.target.value as SehhaStatus)} className="input">
-              {choices(r, role === "admin").map((s) => (
-                <option key={s} value={s}>
-                  {t.statuses[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="label">{t.yourName}</span>
-            <input value={by} onChange={(e) => setBy(e.target.value)} maxLength={60} required={!manage} className="input" />
-          </label>
-          <label className="block">
-            <span className="label">{t.note}</span>
-            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className="input" />
-          </label>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <button type="button" onClick={update} disabled={busy || (status === r.status && !note.trim()) || (!manage && by.trim().length < 2)} className="btn-primary">
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            {t.apply}
-          </button>
-          {manage && (
-            <button type="button" onClick={remove} disabled={busy} className="inline-flex items-center gap-1.5 text-sm font-bold text-accent-800 hover:underline">
-              <Trash2 className="h-4 w-4" />
-              {t.delete}
+      {!locked && (
+        <div className="mt-5 rounded-2xl bg-ink-50/60 p-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block">
+              <span className="label">{t.changeStatus}</span>
+              <select value={status} onChange={(e) => setStatus(e.target.value as SehhaStatus)} className="input">
+                {choices(r, role === "admin").map((s) => (
+                  <option key={s} value={s}>
+                    {t.statuses[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="label">{t.yourName}</span>
+              <input value={by} onChange={(e) => setBy(e.target.value)} maxLength={60} required={!manage} className="input" />
+            </label>
+            <label className="block">
+              <span className="label">{t.note}</span>
+              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className="input" />
+            </label>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onClick={update} disabled={busy || (status === r.status && !note.trim()) || (!manage && by.trim().length < 2)} className="btn-primary">
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+              {t.apply}
             </button>
-          )}
+            {manage && (
+              <button type="button" onClick={remove} disabled={busy} className="inline-flex items-center gap-1.5 text-sm font-bold text-accent-800 hover:underline">
+                <Trash2 className="h-4 w-4" />
+                {t.delete}
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {error && (
         <p role="alert" className="mt-3 text-sm font-bold text-accent-800">
           {error}

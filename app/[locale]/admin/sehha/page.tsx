@@ -6,7 +6,7 @@ import { requireAdminPage } from "@/lib/adminSession";
 import { getDoctors, getSettings } from "@/lib/db";
 import { readSehha } from "@/lib/sehha";
 import { sehhaText } from "@/lib/sehhaText";
-import { deleteImportedSehhaAction, generateSehhaKeyAction, importSehhaAction, setSehhaOldForSupervisorAction } from "@/lib/sehhaActions";
+import { deleteImportedSehhaAction, generateSehhaKeyAction, importSehhaAction, setSehhaOldAction } from "@/lib/sehhaActions";
 import { supervisorText } from "@/lib/supervisorText";
 import { CopyField } from "@/components/admin/CopyField";
 import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
@@ -96,6 +96,7 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
               <button className="btn-primary">{ar ? "إنشاء الرابط" : "Create the link"}</button>
             )}
           </form>
+          <OldRecords link="staff" shown={settings.sehhaOldForStaff === true} locale={locale} />
         </section>
         <section className="card p-6">
           <h2 className="flex items-center gap-2 font-bold text-ink-900">
@@ -110,15 +111,7 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
           <Link href={localePath(locale, "/admin/supervisor")} className="btn-outline mt-4">
             {st.openManage}
           </Link>
-          <form action={setSehhaOldForSupervisorAction} className="mt-4 flex flex-wrap items-center gap-2 border-t border-ink-50 pt-4 text-sm">
-            <input type="hidden" name="locale" value={locale} />
-            <input type="hidden" name="show" value={settings.sehhaOldForSupervisor ? "0" : "1"} />
-            <span className="text-ink-600">
-              {ar ? "السجل السابق في رابط المشرف:" : "Old records in the supervisor link:"}{" "}
-              <b className="text-ink-900">{settings.sehhaOldForSupervisor ? (ar ? "ظاهر" : "shown") : ar ? "مخفي" : "hidden"}</b>
-            </span>
-            <button className="btn-outline py-1.5 text-sm">{settings.sehhaOldForSupervisor ? (ar ? "إخفاء" : "Hide") : ar ? "إظهار" : "Show"}</button>
-          </form>
+          <OldRecords link="supervisor" shown={settings.sehhaOldForSupervisor === true} locale={locale} />
         </section>
       </div>
 
@@ -160,5 +153,28 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
         />
       </div>
     </div>
+  );
+}
+
+/** Whether a private link shows the old spreadsheet's records, with the button that changes it. */
+function OldRecords({ link, shown, locale }: { link: "supervisor" | "staff"; shown: boolean; locale: Locale }) {
+  const ar = locale === "ar";
+  return (
+    <form action={setSehhaOldAction} aria-label={link} className="mt-4 flex flex-wrap items-center gap-2 border-t border-ink-50 pt-4 text-sm">
+      <input type="hidden" name="locale" value={locale} />
+      <input type="hidden" name="link" value={link} />
+      <input type="hidden" name="show" value={shown ? "0" : "1"} />
+      <span className="text-ink-600">
+        {ar ? "السجل السابق في هذا الرابط:" : "Old records in this link:"} <b className="text-ink-900">{shown ? (ar ? "ظاهر" : "shown") : ar ? "مخفي" : "hidden"}</b>
+      </span>
+      <button className="btn-outline py-1.5 text-sm">{shown ? (ar ? "إخفاء" : "Hide") : ar ? "إظهار" : "Show"}</button>
+      {link === "staff" && (
+        <span className="basis-full text-xs text-ink-500">
+          {ar
+            ? "إظهاره يعني أن كل من معه الرابط يرى بيانات كل المرضى السابقين وأرقام هوياتهم دون تسجيل دخول. ما مضى عليه أكثر من 30 يومًا للاطلاع فقط."
+            : "Showing them means anyone with the link sees every past patient's details and ID number without signing in. Anything older than 30 days is to view only."}
+        </span>
+      )}
+    </form>
   );
 }

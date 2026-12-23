@@ -5,6 +5,7 @@ const ar = {
   title: "طلبات منصة صحة",
   subtitle: "بيانات المراجعين لإصدار الإجازات المرضية والمشاهد على منصة صحة.",
   staffHint: "تظهر هنا طلبات آخر 30 يومًا. غيّري حالة الطلب من الجدول أو من داخله، ويمكن تعديل بياناته ما دام «جديد» أو «يحتاج تعديل».",
+  staffHintOld: "غيّري حالة الطلب من الجدول أو من داخله. ما مضى عليه أكثر من 30 يومًا، ومنه السجل السابق، للاطلاع فقط.",
   tabs: { f3: "الدور الثالث", f4: "الدور الرابع", f5: "الدور الخامس", khamis: "فرع الخميس" } as Record<SehhaTab, string>,
   all: "الكل",
   col: {
@@ -116,6 +117,7 @@ const en: typeof ar = {
   title: "Sehha platform requests",
   subtitle: "Patients' details for issuing sick leaves and visit notes on the Sehha platform.",
   staffHint: "Requests from the last 30 days. Change a request's status in the table or inside it; its details can be edited while it's “New” or “Needs a fix”.",
+  staffHintOld: "Change a request's status in the table or inside it. Anything older than 30 days, old records included, is to view only.",
   tabs: { f3: "3rd floor", f4: "4th floor", f5: "5th floor", khamis: "Khamis branch" },
   all: "All",
   col: {
