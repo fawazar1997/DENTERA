@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Download, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, UserPlus, X } from "lucide-react";
+import { Download, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, UserPlus, X } from "lucide-react";
 import {
   SEHHA_EDITABLE,
   SEHHA_KINDS,
@@ -67,10 +67,12 @@ export function SehhaBoard({
   doctors,
   exportHref,
   archived,
+  oldShown = archived?.shown ?? false,
   t,
 }: {
   requests: SehhaRequest[];
   /** The old spreadsheet's records: how many, whether they're shown, and the link that switches. */
+  oldShown?: boolean;
   archived?: { count: number; shown: boolean; href: string };
   role: Role;
   /** The private link's key (none in the control panel). */
@@ -181,7 +183,7 @@ export function SehhaBoard({
           </div>
         </div>
         {!manage && <p className="mt-3 text-xs text-ink-500">{t.staffHint}</p>}
-        {archived?.shown && <p className="mt-3 text-xs text-ink-500">{t.approxHint}</p>}
+        {oldShown && <p className="mt-3 text-xs text-ink-500">{t.approxHint}</p>}
         {archived && archived.count > 0 && (
           <a href={archived.href} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink-50 px-3 py-1.5 text-xs font-bold text-ink-700 hover:bg-ink-100">
             {archived.shown ? t.hideArchived : `${t.showArchived} (${archived.count})`}
@@ -189,7 +191,7 @@ export function SehhaBoard({
         )}
 
         <div className="mt-4 flex flex-wrap gap-2">
-          {SEHHA_STATUSES.filter((s) => s !== "archived" || archived?.shown).map((s) => (
+          {SEHHA_STATUSES.filter((s) => s !== "archived" || oldShown).map((s) => (
             <button
               key={s}
               type="button"
@@ -374,7 +376,7 @@ export function SehhaBoard({
 }
 
 /** The statuses one may choose: «سجل سابق» only to put an imported record back (control panel only). */
-const choices = (r: SehhaRequest, admin: boolean) => SEHHA_STATUSES.filter((s) => s !== "archived" || (admin && r.importKey));
+const choices = (r: SehhaRequest, admin: boolean) => SEHHA_STATUSES.filter((s) => s !== "archived" || r.status === "archived" || (admin && r.importKey));
 
 /** The status in the table, changed in place. The staff's changes carry their name: asked for in the details the first time. */
 function QuickStatus({
@@ -548,7 +550,7 @@ function RequestForm({
   // Who entered it stays as it was; the old file's records have nobody, so it's asked for.
   const named = (request?.enteredBy.trim().length ?? 0) >= 2;
   const [birthCal, setBirthCal] = useState<DateValue["cal"]>(request?.birthDate ? request.birthCal : "g");
-  // The companion's fields open with a button, and are only sent while open.
+  // The companion's fields open with a switch, and are only sent while it is on.
   const [companion, setCompanion] = useState(() => {
     const c = request?.companion;
     return {
@@ -682,17 +684,20 @@ function RequestForm({
         <div className="rounded-2xl ring-1 ring-ink-100">
           <button
             type="button"
-            aria-expanded={companion.open}
-            onClick={() => setCompanion((c) => ({ ...c, open: true }))}
-            disabled={companion.open}
-            className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-start enabled:hover:bg-ink-50/60"
+            role="switch"
+            aria-checked={companion.open}
+            aria-label={t.companionSwitch}
+            onClick={() => setCompanion((c) => ({ ...c, open: !c.open }))}
+            className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-start hover:bg-ink-50/60"
           >
             <UserPlus className="h-5 w-5 shrink-0 text-primary-700" />
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-ink-900">{companion.open ? t.companion : t.addCompanion}</span>
-              {!companion.open && <span className="block text-[11px] text-ink-500">{t.companionHint}</span>}
+              <span className="block text-sm font-bold text-ink-900">{t.companionSwitch}</span>
+              <span className="block text-[11px] text-ink-500">{t.companionHint}</span>
             </span>
-            {!companion.open && <ChevronDown className="h-4 w-4 shrink-0 text-ink-500" />}
+            <span className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${companion.open ? "justify-end bg-primary-600" : "justify-start bg-ink-200"}`}>
+              <span className="h-6 w-6 rounded-full bg-white shadow" />
+            </span>
           </button>
           {companion.open && (
             <div className="space-y-3 px-4 pb-4">
@@ -722,10 +727,6 @@ function RequestForm({
                 {companionField("profession", t.companionProfession, { maxLength: 60 })}
                 {companionField("employer", t.companionEmployer, { maxLength: 80 })}
               </div>
-              <button type="button" onClick={() => setCompanion((c) => ({ ...c, open: false }))} className="inline-flex items-center gap-1.5 text-xs font-bold text-accent-800 hover:underline">
-                <X className="h-3.5 w-3.5" />
-                {t.removeCompanion}
-              </button>
             </div>
           )}
         </div>

@@ -119,6 +119,8 @@ export type SiteSettings = {
   bookingsSupervisorKey?: string;
   /** Secret part of the staff link for the Sehha platform requests (/{locale}/sehha/{key}). */
   sehhaKey?: string;
+  /** The supervisor's link also shows the old Sehha spreadsheet's records (set in the control panel; default no). */
+  sehhaOldForSupervisor?: boolean;
   /** Home page sections switched off in the control panel. */
   hiddenHomeSections?: HomeSectionKey[];
   /** Home page section order set in the control panel. */

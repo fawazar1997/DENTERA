@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE, sessionUser } from "@/lib/auth";
 import { canUseSection } from "@/lib/adminRoles";
+import { getSettings } from "@/lib/db";
 import { readSehha, sehhaRole, SEHHA_TABS, type SehhaRequest } from "@/lib/sehha";
 import { sehhaText } from "@/lib/sehhaText";
 import { multiSheetWorkbook } from "@/lib/xlsxWrite";
@@ -15,7 +16,7 @@ const dmy = (day: string) => {
 /**
  * The requests as an Excel file with the spreadsheet's sheets and columns (and the status):
  * for the supervisor's link (?key=) and the control panel only. The old spreadsheet's records
- * are only in the control panel's file.
+ * are in the supervisor's file only when the control panel shows them there.
  */
 export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get("key") ?? "";
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
 
   const t = sehhaText("ar");
   const { requests: all } = await readSehha();
-  const requests = key ? all.filter((r) => r.status !== "archived") : all;
+  const requests = key && (await getSettings()).sehhaOldForSupervisor !== true ? all.filter((r) => r.status !== "archived") : all;
   const headers = [
     t.col.entryDate,
     t.col.fileNo,

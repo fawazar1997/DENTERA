@@ -6,7 +6,7 @@ import { requireAdminPage } from "@/lib/adminSession";
 import { getDoctors, getSettings } from "@/lib/db";
 import { readSehha } from "@/lib/sehha";
 import { sehhaText } from "@/lib/sehhaText";
-import { deleteImportedSehhaAction, generateSehhaKeyAction, importSehhaAction } from "@/lib/sehhaActions";
+import { deleteImportedSehhaAction, generateSehhaKeyAction, importSehhaAction, setSehhaOldForSupervisorAction } from "@/lib/sehhaActions";
 import { supervisorText } from "@/lib/supervisorText";
 import { CopyField } from "@/components/admin/CopyField";
 import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
@@ -104,12 +104,21 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
           </h2>
           <p className="mt-1 text-sm text-ink-500">
             {ar
-              ? "يرى المشرف كل الطلبات من صفحته (بطاقة «طلبات منصة صحة»)، ويغيّر حالتها ويصدّرها Excel. السجل السابق يظهر هنا في لوحة التحكم فقط."
-              : "The supervisor sees every request from their page (the “Sehha requests” card), changes statuses and exports to Excel. The old records show only here, in the control panel."}
+              ? "يرى المشرف كل الطلبات من صفحته (بطاقة «طلبات منصة صحة»)، ويغيّر حالتها ويصدّرها Excel. السجل السابق لا يظهر له إلا إذا أظهرته من هنا."
+              : "The supervisor sees every request from their page (the “Sehha requests” card), changes statuses and exports to Excel. They see the old records only when you show them from here."}
           </p>
           <Link href={localePath(locale, "/admin/supervisor")} className="btn-outline mt-4">
             {st.openManage}
           </Link>
+          <form action={setSehhaOldForSupervisorAction} className="mt-4 flex flex-wrap items-center gap-2 border-t border-ink-50 pt-4 text-sm">
+            <input type="hidden" name="locale" value={locale} />
+            <input type="hidden" name="show" value={settings.sehhaOldForSupervisor ? "0" : "1"} />
+            <span className="text-ink-600">
+              {ar ? "السجل السابق في رابط المشرف:" : "Old records in the supervisor link:"}{" "}
+              <b className="text-ink-900">{settings.sehhaOldForSupervisor ? (ar ? "ظاهر" : "shown") : ar ? "مخفي" : "hidden"}</b>
+            </span>
+            <button className="btn-outline py-1.5 text-sm">{settings.sehhaOldForSupervisor ? (ar ? "إخفاء" : "Hide") : ar ? "إظهار" : "Show"}</button>
+          </form>
         </section>
       </div>
 

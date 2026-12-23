@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
-import { getDoctors } from "@/lib/db";
+import { getDoctors, getSettings } from "@/lib/db";
 import { readSehha, sehhaRole, STAFF_DAYS } from "@/lib/sehha";
 import { sehhaText } from "@/lib/sehhaText";
 import { supervisorText } from "@/lib/supervisorText";
@@ -29,11 +29,12 @@ export default async function SehhaPage({ params }: { params: { locale: string; 
   const t = sehhaText(locale);
   const st = supervisorText(locale);
   const ar = locale === "ar";
-  const [{ requests }, doctors] = await Promise.all([readSehha(), getDoctors().catch(() => [])]);
+  const [{ requests }, doctors, settings] = await Promise.all([readSehha(), getDoctors().catch(() => []), getSettings()]);
   const since = Date.now() - STAFF_DAYS * 86_400_000;
   // The staff link only carries the recent requests; the rest never leave the server.
-  // The old spreadsheet's records are only in the control panel, unless given a working status there.
-  const current = requests.filter((r) => r.status !== "archived");
+  // The old spreadsheet's records are the control panel's, unless it shows them to the supervisor.
+  const old = role === "supervisor" && settings.sehhaOldForSupervisor === true;
+  const current = old ? requests : requests.filter((r) => r.status !== "archived");
   const shown = role === "staff" ? current.filter((r) => Date.parse(r.createdAt) >= since) : current;
   const names = doctors.filter((d) => d.active).map((d) => (ar ? d.nameAr : d.nameEn)).sort((a, b) => a.localeCompare(b, ar ? "ar" : "en"));
   const other = ar ? "en" : "ar";
@@ -72,6 +73,7 @@ export default async function SehhaPage({ params }: { params: { locale: string; 
           role={role}
           linkKey={params.key}
           doctors={names}
+          oldShown={old}
           exportHref={role === "supervisor" ? `/api/sehha/export?key=${encodeURIComponent(params.key)}` : undefined}
           t={t}
         />
