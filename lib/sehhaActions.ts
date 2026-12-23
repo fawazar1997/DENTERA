@@ -69,7 +69,7 @@ export async function saveSehhaRequestAction(input: SehhaInput & { key?: string;
         ...found,
         ...checked.value,
         // Who first entered it stays; the edit is recorded in the history.
-        enteredBy: found.enteredBy,
+        enteredBy: found.enteredBy || by,
         status,
         updatedAt: at,
         history: [...found.history, { at, by, edit: true, ...(status !== found.status ? { status } : {}) }],
@@ -78,6 +78,7 @@ export async function saveSehhaRequestAction(input: SehhaInput & { key?: string;
       for (const k of ["fileNo", "profession", "employer", "leaveTo", "notes"] as const) if (!(k in checked.value)) delete next[k];
       // Everything is checked now: an imported record's unread cells are no longer needed.
       delete next.raw;
+      delete next.approx;
       return { next: { requests: file.requests.map((r) => (r.id === found.id ? next : r)) }, result: { ok: true } };
     });
     if (result.ok && role !== "staff") await logActivity(role === "admin" ? await adminUser() : "supervisor", SECTION, input.id ? "update" : "create", undefined);
@@ -154,7 +155,7 @@ async function requireSehhaAdmin() {
 
 /**
  * Control panel: imports the old spreadsheet (all its sheets) as «سجل سابق» records. Rows already
- * imported are skipped, so the same file can be imported again safely.
+ * imported aren't added twice: they're read again and refreshed, unless someone changed them.
  */
 export async function importSehhaAction(form: FormData) {
   const user = await requireSehhaAdmin();
@@ -167,20 +168,28 @@ export async function importSehhaAction(form: FormData) {
     adminBack(form, "error=file");
   }
   if (!parsed!.requests.length) adminBack(form, "error=empty");
-  const added = await changeSehha((data) => {
-    const seen = new Set(data.requests.map((r) => r.importKey).filter(Boolean));
-    const fresh = parsed.requests.filter((r) => {
-      if (!r.importKey || seen.has(r.importKey)) return false;
-      seen.add(r.importKey);
-      return true;
+  const { added, updated } = await changeSehha((data) => {
+    const read = new Map<string, (typeof parsed.requests)[number]>();
+    for (const r of parsed.requests) if (r.importKey && !read.has(r.importKey)) read.set(r.importKey, r);
+    let updated = 0;
+    const kept = data.requests.map((old) => {
+      const now = old.importKey ? read.get(old.importKey) : undefined;
+      if (!now) return old;
+      read.delete(old.importKey!);
+      if (old.status !== "archived" || old.history.length) return old;
+      const next = { id: old.id, ...now };
+      if (JSON.stringify(next) !== JSON.stringify(old)) updated += 1;
+      return next;
     });
-    if (!fresh.length) return { next: null, result: 0 };
-    return { next: { requests: [...data.requests, ...fresh.map((r) => ({ id: newSehhaId(), ...r }))] }, result: fresh.length };
+    const fresh = [...read.values()].map((r) => ({ id: newSehhaId(), ...r }));
+    if (!fresh.length && !updated) return { next: null, result: { added: 0, updated: 0 } };
+    return { next: { requests: [...kept, ...fresh] }, result: { added: fresh.length, updated } };
   });
-  await logActivity(user, SECTION, "import", String(added));
+  await logActivity(user, SECTION, "import", `${added} + ${updated}`);
   done();
   const partial = Object.values(parsed!.summary).reduce((n, s) => n + s.partial, 0);
-  adminBack(form, new URLSearchParams({ imported: String(added), read: String(parsed!.requests.length), partial: String(partial) }).toString());
+  const guessed = Object.values(parsed!.summary).reduce((n, s) => n + s.guessed, 0);
+  adminBack(form, new URLSearchParams({ imported: String(added), updated: String(updated), partial: String(partial), guessed: String(guessed) }).toString());
 }
 
 /** Control panel: removes every imported («سجل سابق») record that nobody has changed since. */

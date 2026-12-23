@@ -14,7 +14,7 @@ import {
 } from "./sehhaShared";
 
 export type ImportedRow = Omit<SehhaRequest, "id">;
-export type ImportSummary = Record<SehhaTab, { rows: number; partial: number; noName: number }>;
+export type ImportSummary = Record<SehhaTab, { rows: number; partial: number; /** Leave dates worked out from the rows around them. */ guessed: number; noName: number }>;
 
 /** The sheet's tab from its name. */
 export function tabOfSheet(name: string): SehhaTab | null {
@@ -47,89 +47,215 @@ function dayOf(y: number, m: number, d: number): string | null {
   return null;
 }
 
-/** A 2-digit year: 40–99 as Hijri 14xx, 00–39 as Gregorian 20xx. */
-const fullYear = (y: number) => (y >= 100 ? y : y >= 40 ? 1400 + y : 2000 + y);
+const MONTHS: [RegExp, number][] = [
+  [/يناير/g, 1], [/فبراير/g, 2], [/مارس/g, 3], [/[اأإ]بريل/g, 4], [/مايو/g, 5], [/يونيو|يونيه/g, 6],
+  [/يوليو|يوليه/g, 7], [/[اأ]غسطس/g, 8], [/سبتمبر/g, 9], [/[اأ]كتوبر/g, 10], [/نوفمبر/g, 11], [/ديسمبر|ديمسبر/g, 12],
+];
 
-const SEP = String.raw`\s*[/.\-\\_]+\s*`;
+/** A day as written: its month and year only when they were. */
+type Part = { d: number; m?: number; y?: number };
+/** One way to read a cell. `guess`: something had to be assumed (a swapped or missing month). */
+type Reading = { parts: Part[]; guess: boolean };
 
 /**
- * The dates written in a cell, in order: full ones (d/m/y or y/m/d, either calendar), several
- * days of one month ("27-28/09/2023"), day/month ones (the year from another date in the cell
- * or `year`), and Excel day numbers.
+ * The ways a date cell can be read. Excel day numbers are also read with day and month swapped
+ * (a sheet in the American format turns 5/9 into 9 May), and 9.1 also as 9.10 (Excel drops the zero).
  */
-export function datesIn(cell: string, near: string): string[] {
-  return readDates(cell, near).days;
-}
+export function readings(cell: string): Reading[] {
+  let s = latinDigits(cell).trim();
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const day = fromSerial(s);
+    if (!day) return [];
+    const [y, m, d] = day.split("-").map(Number);
+    const out: Reading[] = [{ parts: [{ y, m, d }], guess: false }];
+    if (d <= 12 && d !== m) out.push({ parts: [{ y, m: d, d: m }], guess: true });
+    return out;
+  }
+  s = s.replace(/^(\d{1,2})\.0+$/, "$1");
+  if (/^\d{1,2}\.1$/.test(s)) {
+    const d = Number(s.split(".")[0]);
+    return [{ parts: [{ d, m: 1 }], guess: true }, { parts: [{ d, m: 10 }], guess: true }];
+  }
+  // Durations aren't days ("3 ايام"); month names become a mark after their day.
+  s = s.replace(/\d+\s*(?:[اأ]يام|يوم|شهر|[اأ]شهر)/g, " ");
+  for (const [name, m] of MONTHS) s = s.replace(name, `#${m} `);
+  if (/\d{5,}/.test(s)) return [];
 
-/** The nearest d/m (Gregorian) to a day: in its year, the year before or after. */
-function nearest(m: number, d: number, near: string): string | null {
-  const y = Number(near.slice(0, 4));
-  const options = [y - 1, y, y + 1].map((yy) => dayOf(yy, m, d)).filter((x): x is string => Boolean(x));
-  if (!options.length) return null;
-  const t = Date.parse(near);
-  return options.sort((a, b) => Math.abs(Date.parse(a) - t) - Math.abs(Date.parse(b) - t))[0];
-}
-
-/** The dates in a cell, and whether all of them were written in full (a year, or an Excel day number). */
-function readDates(cell: string, near: string): { days: string[]; full: boolean } {
-  const s = latinDigits(cell);
-  const serial = /^\s*\d{5}(\.\d+)?\s*$/.test(s) ? fromSerial(s.trim()) : null;
-  if (serial) return { days: [serial], full: true };
-  const out: string[] = [];
-  let full = true;
-  // Several days of one month: "27-28/09/2023", "21-22-23/3/1445", "24و25/3/1445".
-  const rest = s.replace(new RegExp(String.raw`(?<![\d/.\\_-])((?:\d{1,2}\s*[-و,،]\s*)+)(\d{1,2})${SEP}(\d{1,2})${SEP}(\d{4})`, "g"), (_, list: string, last: string, m: string, y: string) => {
-    for (const d of [...(list.match(/\d{1,2}/g) ?? []), last]) {
-      const day = dayOf(Number(y), Number(m), Number(d));
-      if (day) out.push(day);
+  const parts: Part[] = [];
+  let dash = false; // "9-10": two days, or the 9th of October
+  for (let at = 0; at < s.length; ) {
+    const rest = s.slice(at);
+    let m = rest.match(/^(\d{4})\s*([/.\-\\_])+\s*(\d{1,2})\s*[/.\-\\_]+\s*(\d{1,2})(?!\d)/);
+    if (m && Number(m[3]) <= 12) {
+      parts.push({ y: Number(m[1]), m: Number(m[3]), d: Number(m[4]) });
+      at += m[0].length;
+      continue;
     }
-    return " ";
-  });
-  const tokens = [...rest.matchAll(new RegExp(String.raw`(?<!\d)(\d{1,4})${SEP}(\d{1,2})(?:${SEP}(\d{1,4}))?`, "g"))];
-  // (y/m/d takes a day of any length; d/m/y needs a year of 2 or 4 digits.)
-  const hasYear = (t: RegExpMatchArray) => t[1].length === 4 || (t[3] !== undefined && t[3].length >= 2);
-  const years = tokens.filter(hasYear).map((t) => (t[1].length === 4 ? Number(t[1]) : fullYear(Number(t[3]))));
-  for (const t of tokens) {
-    const [a, b] = [Number(t[1]), Number(t[2])];
-    let day: string | null = null;
-    if (t[1].length === 4) day = t[3] ? dayOf(a, b, Number(t[3])) : null; // y/m/d
-    else if (hasYear(t)) day = dayOf(fullYear(Number(t[3])), b, a); // d/m/y
-    else if (years[0]) day = dayOf(years[0], b, a); // d/m with the year of another date here
+    m = rest.match(/^(\d{1,2})\s*([/.\-\\_])\s*(\d{1,2})\s*\2\s*(\d{4}|\d{2})(?!\d)/);
+    if (m && Number(m[3]) >= 1 && Number(m[3]) <= 12) {
+      const [a, b, c] = [Number(m[1]), Number(m[3]), Number(m[4])];
+      const y = m[4].length === 4 ? c : c >= 22 && c <= 30 ? 2000 + c : c >= 44 && c <= 50 ? 1400 + c : 0;
+      // (9-10-11 is three days, not a date.)
+      if (y && !(m[4].length === 2 && b === a + 1 && c === b + 1)) {
+        parts.push({ y, m: b, d: a });
+        at += m[0].length;
+        continue;
+      }
+    }
+    m = rest.match(/^(\d{1,2})\s*[/.\\_]\s*(\d{1,2})(?!\d)/);
+    if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) {
+      parts.push({ d: Number(m[1]), m: Number(m[2]) });
+      at += m[0].length;
+      continue;
+    }
+    m = rest.match(/^(\d{1,2})(?!\d)(\s*#(\d{1,2}))?/);
+    if (m) {
+      parts.push({ d: Number(m[1]), ...(m[3] ? { m: Number(m[3]) } : {}) });
+      at += m[0].length;
+      if (/^\s*-/.test(s.slice(at))) dash = true;
+      continue;
+    }
+    m = rest.match(/^\d+/);
+    at += m ? m[0].length : 1;
+  }
+  if (!parts.length || parts.length > 8 || parts.some((p) => p.d < 1 || p.d > 31)) return [];
+  const full = parts.some((p) => p.y) && parts.every((p, i) => p.y || parts.slice(i).some((q) => q.y));
+  const out: Reading[] = [{ parts, guess: !full }];
+  if (dash && parts.length === 2 && !parts[0].m && !parts[1].m && parts[1].d <= 12) out.push({ parts: [{ d: parts[0].d, m: parts[1].d }], guess: true });
+  return out;
+}
+
+const gap = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / DAY;
+
+/** The days a reading means, taking what isn't written (month, year) nearest to a day. */
+function resolve(r: Reading, near: string): { from: string; to: string } | null {
+  // A month or year written once, at the end, is every day's ("27-28/09/2023").
+  const parts = r.parts.map((p) => ({ ...p }));
+  const inherited = parts.map(() => false);
+  for (let i = parts.length - 2; i >= 0; i--) {
+    if (!parts[i].m && parts[i + 1].m) {
+      inherited[i] = true;
+      parts[i].m = parts[i + 1].m;
+      parts[i].y ??= parts[i + 1].y;
+      if (parts[i].d > parts[i + 1].d) {
+        // "30-1/10": the 30th is in the month before.
+        parts[i].m = parts[i].m! - 1;
+        if (!parts[i].m) {
+          parts[i].m = 12;
+          if (parts[i].y) parts[i].y! -= 1;
+        }
+      }
+    } else if (parts[i].m && !parts[i].y && parts[i + 1].y) parts[i].y = parts[i].m! > parts[i + 1].m! ? parts[i + 1].y! - 1 : parts[i + 1].y;
+  }
+  const days: string[] = [];
+  for (const p of parts) {
+    const ref = days.length ? days[days.length - 1] : near;
+    let options: (string | null)[];
+    if (p.y && p.m) options = [dayOf(p.y, p.m, p.d)];
     else {
-      // d/m alone: the year that puts it nearest the latest day known.
-      full = false;
-      day = near ? nearest(b, a, near) : null;
+      const [y, m] = ref.split("-").map(Number);
+      options = p.m
+        ? [y - 1, y, y + 1].map((yy) => dayOf(yy, p.m!, p.d))
+        : [-1, 0, 1].map((k) => {
+            const mm = new Date(Date.UTC(y, m - 1 + k, 1));
+            return dayOf(mm.getUTCFullYear(), mm.getUTCMonth() + 1, p.d);
+          });
+      // After the first, a day alone comes on or after the one before it ("30-31-1").
+      if (days.length && !p.m) options = options.filter((o) => o && o >= ref);
     }
-    if (day) out.push(day);
+    const best = options.filter((o): o is string => Boolean(o)).sort((a, b) => gap(a, ref) - gap(b, ref))[0];
+    if (!best) return null;
+    days.push(best);
   }
-  return { days: out, full };
+  const sorted = [...days].sort();
+  const from = sorted[0];
+  const to = sorted[sorted.length - 1];
+  return gap(from, to) > 30 ? null : { from, to };
 }
 
-/** The leave's days and kind from the leave cell (and the entry day for a day alone, e.g. "21-22-23"). */
-export function parseLeave(cell: string, entry: string): { from: string; to?: string; kind: "leave" | "visit"; full: boolean } | null {
-  const kind = /مشهد/.test(cell) && !/اجاز|إجاز/.test(cell) ? "visit" : "leave";
-  const s = latinDigits(cell);
-  const read = readDates(cell, entry);
-  let days = read.days;
-  let full = read.full;
-  // Days of the month alone ("21-22-23", "22.0", "27 مشهد /28 اجازة"): in the entry's month,
-  // or the next month for a day well before the entry's.
-  if (!days.length && entry) {
-    const [y, m, ed] = entry.split("-").map(Number);
-    const nums = (s.replace(/[^\d.\s\-/و,،]/g, " ").match(/\d+(?:\.0+)?/g) ?? []).map((n) => Math.floor(Number(n)));
-    full = false;
-    if (nums.length && nums.length <= 5 && nums.every((n) => n >= 1 && n <= 31))
-      days = nums
-        .map((d) => (d >= ed - 7 ? dayOf(y, m, d) : m === 12 ? dayOf(y + 1, 1, d) : dayOf(y, m + 1, d)))
-        .filter((d): d is string => Boolean(d));
+/** Beyond this a date says nothing about its row's place in time (a typo). */
+const FAR = 45;
+
+/**
+ * When each row was entered, from every date in the sheet at once: rows were added in order, so
+ * the days follow one line that never goes back. The line closest to all the readings is found
+ * (dynamic programming over days), so typos and swapped months don't drag it.
+ */
+export function timeline(rows: { readings: Reading[] }[], first: string, last: string): string[] {
+  const n = Math.round(gap(first, last)) + 1;
+  const days = Array.from({ length: n }, (_, i) => addDays(first, i));
+  const index = (d: string) => Math.round((Date.parse(d) - Date.parse(first)) / DAY);
+  // What each distinct reading costs on every day (many rows share one, e.g. "23").
+  const costs = new Map<string, Float64Array>();
+  const costOf = (r: Reading) => {
+    const key = `${r.guess ? "?" : ""}${r.parts.map((x) => `${x.d}/${x.m ?? ""}/${x.y ?? ""}`).join("-")}`;
+    let c = costs.get(key);
+    if (!c) {
+      c = new Float64Array(n).fill(FAR);
+      const full = r.parts.some((x) => x.y);
+      // A swapped reading is a little less likely; a day alone says less than a dated one.
+      const extra = full && r.guess ? 3 : 0;
+      const weight = r.parts.some((x) => x.m) ? 1 : 0.4;
+      // Every day it could be along the line (one, or one a month or year), then the distance to them.
+      const step = full ? n : 10;
+      const at = new Set<number>();
+      for (let t = 0; t < n + step - 1; t += step) {
+        const day = resolve(r, days[Math.min(t, n - 1)])?.from;
+        if (day) at.add(Math.round((Date.parse(day) - Date.parse(first)) / DAY));
+      }
+      for (const d of at)
+        for (let t = Math.max(0, d - 120); t < Math.min(n, d + 121); t++) c[t] = Math.min(c[t], Math.abs(d - t) * weight + extra);
+      costs.set(key, c);
+    }
+    return c;
+  };
+  let prev = new Float64Array(n);
+  const back: Int32Array[] = [];
+  for (const row of rows) {
+    const options = row.readings.map(costOf);
+    const next = new Float64Array(n);
+    const from = new Int32Array(n);
+    let best = 0; // the best day so far for the row before: never after this row's
+    for (let t = 0; t < n; t++) {
+      if (prev[t] < prev[best]) best = t;
+      let cost = options.length ? FAR : 0;
+      for (const o of options) if (o[t] < cost) cost = o[t];
+      next[t] = prev[best] + cost;
+      from[t] = best;
+    }
+    back.push(from);
+    prev = next;
   }
-  if (!days.length) return null;
-  days.sort();
-  const from = days[0];
-  const to = days[days.length - 1];
-  const span = Math.round((Date.parse(to) - Date.parse(from)) / DAY);
-  if (span > 30) return null;
-  return { from, ...(to !== from ? { to } : {}), kind, full };
+  let t = 0;
+  for (let k = 0; k < n; k++) if (prev[k] < prev[t]) t = k;
+  const out: string[] = new Array(rows.length);
+  for (let i = rows.length - 1; i >= 0; i--) {
+    out[i] = days[t];
+    t = back[i][t];
+  }
+  return out;
+}
+
+export type LeaveRead = { from: string; to?: string; /** Worked out from the rows around it, not written in full. */ guess: boolean };
+
+/** A leave cell's days, given when its row was entered; null when no reading fits. */
+export function readLeave(cell: string, near: string): LeaveRead | null {
+  const fits = readings(cell)
+    .map((r) => ({ r, days: resolve(r, near) }))
+    .filter((x): x is { r: Reading; days: { from: string; to: string } } => Boolean(x.days))
+    .map((x) => ({ ...x, off: gap(x.days.from, near) }))
+    // Written in full: a leave may be weeks off the entry. Worked out: it must sit close, or
+    // the month before or after would be as likely.
+    .filter((x) => x.off <= (x.r.guess ? 10 : 60))
+    .sort((a, b) => Number(a.r.guess) - Number(b.r.guess) || a.off - b.off);
+  if (!fits.length) return null;
+  // Two different days fit about as well: not known.
+  const [best, other] = fits;
+  if (other && best.r.guess && (other.days.from !== best.days.from || other.days.to !== best.days.to) && other.off - best.off < 7) return null;
+  // Written in full but a swap sits right on the line while it's far off: day and month were swapped.
+  const swap = fits.find((x) => x.r.guess && x.off <= 7);
+  const pick = !best.r.guess && best.off > 20 && swap ? swap : best;
+  return { from: pick.days.from, ...(pick.days.to !== pick.days.from ? { to: pick.days.to } : {}), guess: pick.r.guess };
 }
 
 /** A birth date: d/m/y or y/m/d (either calendar), or an Excel day number. */
@@ -137,7 +263,7 @@ export function parseBirth(cell: string): { date: string; cal: "h" | "g" } | nul
   const s = latinDigits(cell).trim();
   const serial = /^\d{5}(\.\d+)?$/.test(s) ? fromSerial(s) : null;
   if (serial) return { date: serial, cal: "g" };
-  const m = s.match(new RegExp(String.raw`(\d{1,4})${SEP}(\d{1,2})${SEP}(\d{1,4})`));
+  const m = s.match(/(\d{1,4})\s*[/.\-\\_]+\s*(\d{1,2})\s*[/.\-\\_]+\s*(\d{1,4})/);
   if (!m) return null;
   const [y, mo, d] = m[1].length === 4 ? [Number(m[1]), Number(m[2]), Number(m[3])] : [Number(m[3]), Number(m[2]), Number(m[1])];
   const cal = y >= 1300 && y <= 1500 ? "h" : y >= 1900 && y <= 2100 ? "g" : null;
@@ -176,7 +302,7 @@ export function importSheets(
   sheets: { name: string; rows: Record<string, string>[] }[],
   at: string
 ): { requests: ImportedRow[]; summary: ImportSummary } {
-  const summary = Object.fromEntries(SEHHA_TABS.map((t) => [t, { rows: 0, partial: 0, noName: 0 }])) as ImportSummary;
+  const summary = Object.fromEntries(SEHHA_TABS.map((t) => [t, { rows: 0, partial: 0, guessed: 0, noName: 0 }])) as ImportSummary;
   const requests: ImportedRow[] = [];
   for (const sheet of sheets) {
     const tab = tabOfSheet(sheet.name);
@@ -194,49 +320,42 @@ export function importSheets(
       else if (/جهة العمل/.test(title)) col.employer ??= letter;
       else if (/الطبيب/.test(title)) col.doctor ??= letter;
       else if (/الاجاز|الإجاز/.test(title)) col.leave ??= letter;
-      else if (/مدخل/.test(title)) col.enteredBy ??= letter;
-      else if (/ملاحظ/.test(title)) col.notes ??= letter;
+      // The last column is notes in every sheet ("اجازه", "مشهد مراجعه", "يومين"…), also where
+      // its title says «اسم مدخل البيانات».
+      else if (/ملاحظ|مدخل/.test(title)) col.notes ??= letter;
     }
     // The first column is the entry date even when its title is something else.
     col.entry ??= "A";
     const known = new Set(Object.values(col));
-    // The latest day read in full in the sheet (rows are roughly in order): it completes partial
-    // dates ("21/10", "22", "21-22-23"). The entry date itself is often left empty.
-    let context = "";
-    let jumps: string[] = [];
     const today = at.slice(0, 10);
-    const plausible = (day: string) => day >= "2015-01-01" && day <= addDays(today, 60);
-    for (const r of sheet.rows.slice(head + 1)) {
-      if (!Object.keys(r).length) continue;
+    const rows = sheet.rows.slice(head + 1).filter((r) => Object.keys(r).length);
+    // (A day number alone isn't an entry date.)
+    const entryReadings = (r: Record<string, string>) => readings(r[col.entry] ?? "").filter((x) => x.parts.some((p) => p.m));
+    const line = timeline(
+      rows.map((r) => {
+        // The entry date places a row best, but one without a year gives way to a full leave date.
+        const entry = entryReadings(r);
+        const leave = readings(clip(r[col.leave], 120));
+        const dated = (list: Reading[]) => list.some((x) => x.parts.some((p) => p.y));
+        return { readings: entry.length && (dated(entry) || !dated(leave)) ? entry : leave };
+      }),
+      addDays(today, -4 * 366),
+      addDays(today, 14)
+    );
+    for (const [i, r] of rows.entries()) {
       const name = clip(r[col.name], 80);
       const entryCell = r[col.entry] ?? "";
       const leaveCell = clip(r[col.leave], 120);
-      // A day/month entry with nothing before it takes its year from the row's own leave.
-      const own = !context && leaveCell ? parseLeave(leaveCell, "") : null;
-      const readEntry = entryCell ? readDates(entryCell, context || (own?.full ? own.from : "")) : { days: [], full: false };
-      const entry = readEntry.days[0] && plausible(readEntry.days[0]) ? readEntry.days[0] : "";
-      const read = leaveCell ? parseLeave(leaveCell, entry || context) : null;
-      // A leave out of range, far from its own entry date, or (with no entry date) far from the
-      // days around it, is a typo such as a wrong year: kept as written. Several such rows in a
-      // row agreeing with each other mean the sheet moved on: they're taken, and followed.
-      const far = (day: string, from: string, days: number) => Math.abs(Date.parse(day) - Date.parse(from)) > days * DAY;
-      let leave = read && plausible(read.from) && (!entry || !far(read.from, entry, 120)) ? read : null;
-      if (leave && !entry && context && far(leave.from, context, 180)) {
-        jumps = jumps.filter((d) => !far(d, leave!.from, 60));
-        jumps.push(leave.from);
-        if (jumps.length >= 5) jumps = [];
-        else leave = null;
-      } else if (leave) jumps = [];
-      if (entry && readEntry.full) context = entry;
-      else if (leave?.full) context = leave.from;
-      else context ||= entry || leave?.from || "";
       if (!name) {
         summary[tab].noName += 1;
         continue;
       }
-      // Without its own entry date, a request is dated by its leave (else the latest known day),
-      // never later than today.
-      const entryDate = entry || (leave && leave.from <= today ? leave.from : context);
+      const entry = entryReadings(r).length ? readLeave(entryCell, line[i]) : null;
+      const leave = leaveCell ? readLeave(leaveCell, entry?.from ?? line[i]) : null;
+      // Without its own entry date, a request is placed by its leave, else by the rows around it
+      // (never later than today), and marked as approximate.
+      const guess = leave?.from ?? line[i];
+      const entryDate = entry?.from ?? (guess > today ? today : guess);
       const birthCell = clip(r[col.birth], 40);
       const birth = parseBirth(birthCell);
       const idCell = clip(r[col.id], 40);
@@ -247,12 +366,15 @@ export function importSheets(
         .filter((v) => !/^\d(\.\d+)?E\d+$/i.test(v));
       const notes = clip([r[col.notes], ...extra].filter(Boolean).join(" · "), 300);
       const raw: NonNullable<SehhaRequest["raw"]> = {};
-      if (!entryDate && entryCell) raw.entryDate = clip(entryCell, 40);
+      if (entryCell && (!entry || entry.guess)) raw.entryDate = clip(entryCell, 40);
       if (!birth && birthCell) raw.birthDate = birthCell;
-      if (!leave && leaveCell) raw.leave = leaveCell;
+      if (leaveCell && (!leave || leave.guess)) raw.leave = leaveCell;
       if (!nationalId && idCell) raw.nationalId = idCell;
-      const partial = Object.keys(raw).length > 0 || !entryDate;
-      const createdAt = entryDate ? `${entryDate}T09:00:00.000Z` : at;
+      const approx = { ...(!entry || entry.guess ? { entryDate: true as const } : {}), ...(leave?.guess ? { leave: true as const } : {}) };
+      const partial = Boolean(raw.birthDate || raw.nationalId || (raw.leave && !leave));
+      // The kind is often only in the notes ("مشهد مراجعه").
+      const said = `${leaveCell} ${notes}`;
+      const createdAt = `${entryDate}T09:00:00.000Z`;
       requests.push({
         tab,
         createdAt,
@@ -265,18 +387,20 @@ export function importSheets(
         ...(r[col.profession] ? { profession: clip(r[col.profession], 60) } : {}),
         ...(r[col.employer] ? { employer: clip(r[col.employer], 80) } : {}),
         doctor: clip(r[col.doctor], 60) || "—",
-        kind: leave?.kind ?? (/مشهد/.test(leaveCell) ? "visit" : "leave"),
+        kind: /مشهد/.test(said) && !/[اأإ]جاز/.test(said) ? "visit" : "leave",
         leaveFrom: leave?.from ?? "",
         ...(leave?.to ? { leaveTo: leave.to } : {}),
-        enteredBy: clip(r[col.enteredBy], 60) || "—",
+        enteredBy: "",
         ...(notes ? { notes } : {}),
         status: "archived",
         history: [],
         importKey: fingerprint([tab, name, idCell, birthCell, leaveCell, entryCell, r[col.fileNo] ?? ""].join("|")),
         ...(Object.keys(raw).length ? { raw } : {}),
+        ...(Object.keys(approx).length ? { approx } : {}),
       });
       summary[tab].rows += 1;
       if (partial) summary[tab].partial += 1;
+      if (leave?.guess) summary[tab].guessed += 1;
     }
   }
   return { requests, summary };

@@ -46,8 +46,8 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
       {searchParams.imported !== undefined && (
         <p role="status" className="mt-4 rounded-lg bg-primary-100 px-4 py-2.5 text-sm font-bold text-ink-900">
           {ar
-            ? `تم استيراد ${n(searchParams.imported)} سجلًا جديدًا (قُرئ من الملف ${n(searchParams.read)}؛ المكرر سابقًا لا يُضاف مرة ثانية). ${n(searchParams.partial)} منها فيه خانات لم تُفهم (تاريخ أو هوية)، فبقيت كما كُتبت في الملف.`
-            : `Imported ${n(searchParams.imported)} new records (${n(searchParams.read)} read from the file; ones imported before aren't added twice). ${n(searchParams.partial)} have cells that couldn't be read (a date or an ID), kept as written.`}
+            ? `أُضيف ${n(searchParams.imported)} سجل، وحُدِّث ${n(searchParams.updated)} سجل مستورد سابقًا. ${n(searchParams.guessed)} تاريخ إجازة لم يُكتب كاملًا في الملف فقُدِّر (علامة ≈)، و${n(searchParams.partial)} سجل فيه خانات لم تُقرأ فبقيت كما كُتبت.`
+            : `Added ${n(searchParams.imported)} records and refreshed ${n(searchParams.updated)} imported before. ${n(searchParams.guessed)} leave dates weren't written in full and were estimated (≈); ${n(searchParams.partial)} records have cells that couldn't be read, kept as written.`}
         </p>
       )}
       {searchParams.removed !== undefined && (
@@ -120,8 +120,8 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
         </h2>
         <p className="mt-1 max-w-3xl text-sm text-ink-500">
           {ar
-            ? "ارفع ملف «بيانات المراجعين لمنصة صحة» (Excel): تُقرأ كل أوراقه (الدور الثالث والرابع والخامس وفرع الخميس) وتُضاف بحالة «سجل سابق». التواريخ الهجرية والميلادية وأرقام Excel تُحوَّل تلقائيًا، وما لا يُفهم يبقى كما كُتب. استيراد الملف نفسه مرة ثانية لا يكرر شيئًا."
-            : "Upload the «بيانات المراجعين لمنصة صحة» Excel file: all its sheets (3rd, 4th, 5th floor, Khamis) are read and added as «Old record». Hijri, Gregorian and Excel dates are converted; what can't be read is kept as written. Importing the same file again adds nothing twice."}
+            ? "ارفع ملف «بيانات المراجعين لمنصة صحة» (Excel): تُقرأ كل أوراقه (الدور الثالث والرابع والخامس وفرع الخميس) وتُضاف بحالة «سجل سابق». التواريخ الهجرية والميلادية وأرقام Excel تُحوَّل تلقائيًا، والتواريخ الناقصة (مثل «23» فقط) تُقدَّر من ترتيب الصفوف وتظهر بعلامة ≈ مع ما كُتب، وما لا يُقرأ يبقى كما كُتب. استيراد الملف مرة ثانية لا يكرر السجلات، بل يحدّث ما لم يعدّله أحد."
+            : "Upload the «بيانات المراجعين لمنصة صحة» Excel file: all its sheets (3rd, 4th, 5th floor, Khamis) are read and added as «Old record». Hijri, Gregorian and Excel dates are converted; incomplete dates (just «23») are estimated from the rows around them and shown with ≈ and what was written; what can't be read is kept as written. Importing the file again doesn't duplicate records: it refreshes the ones nobody changed."}
         </p>
         <form action={importSehhaAction} className="mt-4 flex flex-wrap items-end gap-2">
           <input type="hidden" name="locale" value={locale} />

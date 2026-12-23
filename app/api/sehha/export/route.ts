@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
   ];
   const row = (r: SehhaRequest) => ({
     cells: [
-      r.entryDate ? dmy(r.entryDate) : r.raw?.entryDate ?? "",
+      r.entryDate ? `${r.approx?.entryDate ? "≈ " : ""}${dmy(r.entryDate)}` : r.raw?.entryDate ?? "",
       r.fileNo ?? "",
       r.patientName,
       r.nationalId || r.raw?.nationalId || "",
@@ -51,7 +51,10 @@ export async function GET(request: NextRequest) {
       r.employer ?? "",
       r.doctor,
       t.kinds[r.kind],
-      !r.leaveFrom ? r.raw?.leave ?? "" : r.leaveTo ? `${dmy(r.leaveFrom)} - ${dmy(r.leaveTo)}` : dmy(r.leaveFrom),
+      // An estimated date goes with what was written.
+      !r.leaveFrom
+        ? r.raw?.leave ?? ""
+        : `${r.approx?.leave ? "≈ " : ""}${dmy(r.leaveFrom)}${r.leaveTo ? ` - ${dmy(r.leaveTo)}` : ""}${r.approx?.leave && r.raw?.leave ? ` (${t.written}: ${r.raw.leave})` : ""}`,
       r.enteredBy,
       r.notes ?? "",
       t.statuses[r.status],

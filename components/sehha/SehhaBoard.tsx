@@ -176,6 +176,7 @@ export function SehhaBoard({
           </div>
         </div>
         {!manage && <p className="mt-3 text-xs text-ink-500">{t.staffHint}</p>}
+        {archived?.shown && <p className="mt-3 text-xs text-ink-500">{t.approxHint}</p>}
         {archived && archived.count > 0 && (
           <a href={archived.href} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink-50 px-3 py-1.5 text-xs font-bold text-ink-700 hover:bg-ink-100">
             {archived.shown ? t.hideArchived : `${t.showArchived} (${archived.count})`}
@@ -259,7 +260,7 @@ export function SehhaBoard({
                     t.col.employer,
                     t.col.doctor,
                     t.col.leave,
-                    t.col.enteredBy,
+                    t.col.notes,
                     t.col.status,
                   ].map((h) => (
                     <th key={h} className="whitespace-nowrap px-3 py-2.5 text-start font-bold">
@@ -272,7 +273,9 @@ export function SehhaBoard({
                 {results.slice(0, limit).map((r) => (
                   <tr key={r.id} onClick={() => setOpen(r.id)} className="cursor-pointer hover:bg-primary-50/40">
                     {tab === "all" && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-ink-500">{t.tabs[r.tab]}</td>}
-                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{dmy(r.entryDate)}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
+                      <Entry r={r} t={t} />
+                    </td>
                     <td className="px-3 py-2.5 tabular-nums">{r.fileNo ?? "—"}</td>
                     <td className="min-w-[12rem] px-3 py-2.5 font-semibold text-ink-900">{r.patientName}</td>
                     <td className="px-3 py-2.5 tabular-nums" dir="ltr">
@@ -287,7 +290,11 @@ export function SehhaBoard({
                     <td className="whitespace-nowrap px-3 py-2.5">
                       <Leave r={r} t={t} />
                     </td>
-                    <td className="px-3 py-2.5 text-ink-600">{r.enteredBy}</td>
+                    <td className="min-w-[10rem] max-w-[16rem] px-3 py-2.5 text-ink-600">
+                      <span className="line-clamp-2" title={r.notes}>
+                        {r.notes ?? "—"}
+                      </span>
+                    </td>
                     <td className="px-3 py-2.5">
                       <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_STYLE[r.status]}`}>{t.statuses[r.status]}</span>
                     </td>
@@ -314,8 +321,10 @@ export function SehhaBoard({
                     <span dir="ltr">
                       <Id r={r} />
                     </span>
-                    {r.fileNo && ` · ${t.col.fileNo} ${r.fileNo}`} · {r.enteredBy}
+                    {r.fileNo && ` · ${t.col.fileNo} ${r.fileNo}`}
+                    {r.enteredBy && ` · ${r.enteredBy}`}
                   </p>
+                  {r.notes && <p className="mt-0.5 line-clamp-2 text-xs text-ink-500">{r.notes}</p>}
                 </button>
               </li>
             ))}
@@ -378,14 +387,32 @@ function Birth({ r, t }: { r: SehhaRequest; t: SehhaText }) {
   );
 }
 
+/** The entry date; "≈" when it wasn't written in full in the old file. */
+function Entry({ r, t }: { r: SehhaRequest; t: SehhaText }) {
+  return (
+    <span title={r.approx?.entryDate ? t.approxHint : undefined}>
+      {r.approx?.entryDate && "≈ "}
+      {dmy(r.entryDate)}
+    </span>
+  );
+}
+
 function Leave({ r, t }: { r: SehhaRequest; t: SehhaText }) {
   if (!r.leaveFrom) return <AsWritten text={r.raw?.leave} />;
   const n = span(r.leaveFrom, r.leaveTo);
+  // The old file often gives one day and the length in the notes ("يومين"): it isn't "1 day" then.
+  const known = r.kind === "leave" && (r.leaveTo || r.status !== "archived");
   return (
-    <span className="tabular-nums">
+    <span className="tabular-nums" title={r.approx?.leave ? t.approxHint : undefined}>
+      {r.approx?.leave && "≈ "}
       {dmy(r.leaveFrom)}
       {r.leaveTo && ` ← ${dmy(r.leaveTo)}`}
-      {r.kind === "leave" && <span className="text-[11px] text-ink-400"> ({n} {n === 1 ? t.day : t.days})</span>}
+      {known && <span className="text-[11px] text-ink-400"> ({n} {n === 1 ? t.day : t.days})</span>}
+      {r.approx?.leave && r.raw?.leave && (
+        <span className="block text-[11px] text-ink-400">
+          {t.written}: <bdi>{r.raw.leave.replace(/^(\d{1,2})\.0+$/, "$1")}</bdi>
+        </span>
+      )}
     </span>
   );
 }
@@ -621,7 +648,7 @@ function Details({
 
   const rows: [string, ReactNode][] = [
     [t.col.tab, t.tabs[r.tab]],
-    [t.col.entryDate, dmy(r.entryDate)],
+    [t.col.entryDate, <Entry key="e" r={r} t={t} />],
     [t.col.fileNo, r.fileNo ?? "—"],
     [t.col.nationalId, <span key="id" dir="ltr"><Id r={r} /></span>],
     [t.col.birthDate, <Birth key="b" r={r} t={t} />],
@@ -641,7 +668,7 @@ function Details({
         )}
       </span>,
     ],
-    [t.col.enteredBy, r.enteredBy],
+    [t.col.enteredBy, r.enteredBy || "—"],
     [t.col.notes, r.notes ?? "—"],
   ];
 

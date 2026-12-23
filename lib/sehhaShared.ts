@@ -48,6 +48,8 @@ export type SehhaRequest = {
   importKey?: string;
   /** Imported cells that couldn't be read as dates or an ID, kept as written (the field is then empty). */
   raw?: { entryDate?: string; birthDate?: string; leave?: string; nationalId?: string };
+  /** Imported dates that weren't written in full, worked out from the rows around them. */
+  approx?: { entryDate?: true; leave?: true };
 };
 
 /** How far back the staff link shows requests (the supervisor and the control panel see all). */

@@ -85,7 +85,8 @@ const ar = {
   showArchived: "إظهار السجل السابق",
   more: "عرض المزيد",
   hideArchived: "إخفاء السجل السابق",
-  asWritten: "كما كُتب في الملف السابق",
+  written: "كُتب",
+  approxHint: "علامة ≈ في السجل السابق: التاريخ لم يُكتب كاملًا في الملف، فقُدِّر من ترتيب الصفوف حوله. راجعه قبل الاعتماد عليه.",
 };
 
 const en: typeof ar = {
@@ -172,7 +173,8 @@ const en: typeof ar = {
   showArchived: "Show the old records",
   more: "Show more",
   hideArchived: "Hide the old records",
-  asWritten: "As written in the old file",
+  written: "Written",
+  approxHint: "≈ in the old records: the date wasn't written in full in the file and was estimated from the rows around it. Check it before relying on it.",
 };
 
 export type SehhaText = typeof ar;
