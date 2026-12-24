@@ -10,6 +10,7 @@ import { getSettings, updateSettings } from "./db";
 import { defaultLocale, isLocale, localePath } from "./i18n";
 import { riyadhDate } from "./financeMetrics";
 import {
+  branchOfTab,
   changeSehha,
   checkSehhaInput,
   cleanNationalId,
@@ -80,6 +81,8 @@ export async function saveSehhaRequestAction(input: SehhaInput & { key?: string;
       const found = file.requests.find((r) => r.id === input.id);
       if (!found) return { next: null, result: { ok: false, error: "server" } };
       if (found.status === "archived" && !old) return { next: null, result: { ok: false, error: "locked" } };
+      // The branches' records are separate: only the control panel moves a request to the other one.
+      if (role !== "admin" && branchOfTab(checked.value.tab) !== branchOfTab(found.tab)) return { next: null, result: { ok: false, error: "server" } };
       const recent = Date.now() - Date.parse(found.createdAt) < STAFF_DAYS * 86_400_000;
       if (role === "staff" && (!SEHHA_EDITABLE.includes(found.status) || !recent)) return { next: null, result: { ok: false, error: "locked" } };
       // A request sent back for a fix goes back to "new" once the staff correct it.

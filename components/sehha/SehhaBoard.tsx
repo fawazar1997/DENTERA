@@ -9,7 +9,9 @@ import {
   SEHHA_RELATIONS,
   SEHHA_STATUSES,
   SEHHA_TABS,
+  BRANCH_TABS,
   STAFF_DAYS,
+  type SehhaBranch,
   type SehhaRequest,
   type SehhaStatus,
   type SehhaTab,
@@ -64,6 +66,7 @@ const dmy = (day: string) => {
 const span = (a: string, b?: string) => (b ? Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1 : 1);
 
 export function SehhaBoard({
+  branch,
   requests,
   role,
   linkKey,
@@ -73,6 +76,8 @@ export function SehhaBoard({
   oldShown = archived?.shown ?? false,
   t,
 }: {
+  /** The branch whose record this is; `requests` are its own only. */
+  branch: SehhaBranch;
   requests: SehhaRequest[];
   /** The old spreadsheet's records: how many, whether they're shown, and the link that switches. */
   oldShown?: boolean;
@@ -88,7 +93,8 @@ export function SehhaBoard({
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
   const manage = role !== "staff";
-  const [tab, setTab] = useState<SehhaTab | "all">(manage ? "all" : "f3");
+  const tabs = BRANCH_TABS[branch];
+  const [tab, setTab] = useState<SehhaTab | "all">(manage && tabs.length > 1 ? "all" : tabs[0]);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<SehhaStatus | "">("");
   const [kind, setKind] = useState("");
@@ -107,8 +113,8 @@ export function SehhaBoard({
   // The staff's floor is remembered on the device.
   useEffect(() => {
     const saved = store.get(TAB_KEY) as SehhaTab;
-    if (!manage && SEHHA_TABS.includes(saved)) setTab(saved);
-  }, [manage]);
+    if (!manage && BRANCH_TABS[branch].includes(saved)) setTab(saved);
+  }, [manage, branch]);
   const pickTab = (v: SehhaTab | "all") => {
     setTab(v);
     if (v !== "all") store.set(TAB_KEY, v);
@@ -150,10 +156,10 @@ export function SehhaBoard({
 
   return (
     <div className="space-y-4">
-      {/* The sheets of the spreadsheet, as tabs. */}
-      <div>
-        <div role="tablist" className={`grid gap-1 rounded-2xl border border-ink-100 bg-white p-1 shadow-sm sm:inline-flex ${manage ? "grid-cols-3" : "grid-cols-2"}`}>
-          {(manage ? (["all", ...SEHHA_TABS] as const) : SEHHA_TABS).map((v) => (
+      {/* The branch's floors, as tabs (none for a branch with a single sheet). */}
+      <div className={tabs.length > 1 ? "" : "hidden"}>
+        <div role="tablist" className={`grid gap-1 rounded-2xl border border-ink-100 bg-white p-1 shadow-sm sm:inline-flex ${manage ? "grid-cols-2" : "grid-cols-3"}`}>
+          {(manage ? (["all", ...tabs] as const) : tabs).map((v) => (
             <button
               key={v}
               type="button"
@@ -367,7 +373,8 @@ export function SehhaBoard({
       {form && (
         <RequestForm
           request={form.request}
-          tab={tab === "all" ? "f3" : tab}
+          tab={tab === "all" ? tabs[0] : tab}
+          tabs={role === "admin" ? SEHHA_TABS : tabs}
           linkKey={linkKey}
           doctors={doctors}
           t={t}
@@ -541,6 +548,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 function RequestForm({
   request,
   tab,
+  tabs,
   linkKey,
   doctors,
   t,
@@ -549,6 +557,8 @@ function RequestForm({
 }: {
   request?: SehhaRequest;
   tab: SehhaTab;
+  /** Where it may go: the branch's floors (the control panel can also move it to the other branch). */
+  tabs: readonly SehhaTab[];
   linkKey?: string;
   doctors: string[];
   t: SehhaText;
@@ -638,17 +648,19 @@ function RequestForm({
   return (
     <Sheet title={request ? t.editRequest : t.newRequest} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block">
-            <span className="label">{t.col.tab}</span>
-            <select value={v.tab} onChange={set("tab")} className="input">
-              {SEHHA_TABS.map((x) => (
-                <option key={x} value={x}>
-                  {t.tabs[x]}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className={`grid gap-3 ${tabs.length > 1 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+          {tabs.length > 1 && (
+            <label className="block">
+              <span className="label">{t.col.tab}</span>
+              <select value={v.tab} onChange={set("tab")} className="input">
+                {tabs.map((x) => (
+                  <option key={x} value={x}>
+                    {t.tabs[x]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <DateField label={t.col.entryDate} value={day("entryDate")} onChange={setDay("entryDate")} t={t} required max={today} />
           {field("fileNo", t.col.fileNo, { inputMode: "numeric", dir: "ltr", maxLength: 20 })}
         </div>

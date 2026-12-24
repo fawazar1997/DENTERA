@@ -4,8 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Archive,
-  ArrowLeft,
-  ArrowRight,
   Check,
   Copy,
   Download,
@@ -18,6 +16,7 @@ import {
   Send,
 } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
+import { BRANCH_CARD, BranchCardFace } from "./BranchCard";
 import { foldArabic } from "@/lib/arabicSearch";
 import { putToDrive } from "@/lib/putToDrive";
 import type { FormsText } from "@/lib/formsText";
@@ -400,7 +399,6 @@ export function FormsPortal({
   }, [entries, branch, logKind, logQuery]);
 
   if (!branch) {
-    const Arrow = locale === "ar" ? ArrowLeft : ArrowRight;
     // "فرع أبها" → "أبها" (the word "branch" is shown small above it).
     const city = (name: string) => name.replace(/^فرع\s+/, "").replace(/\s+branch$/i, "");
     return (
@@ -417,40 +415,19 @@ export function FormsPortal({
               key={b.id}
               type="button"
               onClick={() => choose(b.id)}
-              className="group relative isolate flex min-h-[13rem] flex-col overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-ink-900 via-ink-950 to-ink-950 p-7 text-start text-white shadow-soft ring-1 ring-ink-900/10 transition duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-300"
+              className={BRANCH_CARD}
             >
-              {/* The identity's fingerprint lines and tooth mark, as a watermark. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/fingerprint-corner.svg"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute -end-10 -top-10 -z-10 h-48 w-48 opacity-40 transition duration-500 [mask-image:radial-gradient(circle,black_30%,transparent_70%)] group-hover:scale-110"
+              <BranchCardFace
+                locale={locale}
+                over={`${t.clinics} · ${t.branchWord}`}
+                name={city(b.name)}
+                note={
+                  <span dir="ltr" className="rounded-full bg-white/10 px-3 py-1 font-mono text-xs font-bold tracking-wider text-sand-200">
+                    {b.nextNumber.split("-")[0]}
+                  </span>
+                }
+                enter={t.enter}
               />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/dentera-mark.svg"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-10 -end-6 -z-10 h-44 w-auto opacity-[0.12] transition duration-500 group-hover:-rotate-6 group-hover:opacity-20"
-              />
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/15">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/brand/dentera-mark.svg" alt="" aria-hidden="true" className="h-7 w-auto" />
-              </span>
-              <span className="mt-5 text-xs font-semibold tracking-wide text-primary-300">
-                {t.clinics} · {t.branchWord}
-              </span>
-              <span className="mt-1 text-3xl font-extrabold leading-tight">{city(b.name)}</span>
-              <span className="mt-auto flex items-center justify-between gap-3 pt-6">
-                <span dir="ltr" className="rounded-full bg-white/10 px-3 py-1 font-mono text-xs font-bold tracking-wider text-sand-200">
-                  {b.nextNumber.split("-")[0]}
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-sm font-bold text-white/80 transition group-hover:text-white">
-                  {t.enter}
-                  <Arrow className="h-4 w-4 transition rtl:group-hover:-translate-x-1 ltr:group-hover:translate-x-1" />
-                </span>
-              </span>
             </button>
           ))}
         </div>

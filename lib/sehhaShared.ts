@@ -4,6 +4,14 @@
 export const SEHHA_TABS = ["f3", "f4", "f5", "khamis"] as const;
 export type SehhaTab = (typeof SEHHA_TABS)[number];
 
+/** Each branch keeps its own record: Abha by floor, Khamis as one. */
+export const SEHHA_BRANCHES = ["abha", "khamis"] as const;
+export type SehhaBranch = (typeof SEHHA_BRANCHES)[number];
+export const BRANCH_TABS: Record<SehhaBranch, SehhaTab[]> = { abha: ["f3", "f4", "f5"], khamis: ["khamis"] };
+export const branchOfTab = (tab: SehhaTab): SehhaBranch => (tab === "khamis" ? "khamis" : "abha");
+/** The branch a page address asks for (?branch=), if it is one. */
+export const sehhaBranch = (v: string | null | undefined): SehhaBranch | undefined => SEHHA_BRANCHES.find((b) => b === v);
+
 /** leave: a sick leave (إجازة مرضية); visit: a visit note (مشهد مراجعة). */
 export const SEHHA_KINDS = ["leave", "visit"] as const;
 export type SehhaKind = (typeof SEHHA_KINDS)[number];

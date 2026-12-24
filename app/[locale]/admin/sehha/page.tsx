@@ -4,13 +4,14 @@ import { AlertTriangle, CheckCircle2, ExternalLink, FileSpreadsheet, Link2, Shie
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { requireAdminPage } from "@/lib/adminSession";
 import { getDoctors, getSettings } from "@/lib/db";
-import { readSehha, type SehhaTab } from "@/lib/sehha";
+import { branchOfTab, readSehha, sehhaBranch, type SehhaTab } from "@/lib/sehha";
 import { sehhaText } from "@/lib/sehhaText";
 import { deleteImportedSehhaAction, generateSehhaKeyAction, importSehhaAction, setSehhaOldAction } from "@/lib/sehhaActions";
 import { supervisorText } from "@/lib/supervisorText";
 import { CopyField } from "@/components/admin/CopyField";
 import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
 import { SehhaBoard } from "@/components/sehha/SehhaBoard";
+import { BranchSwitch } from "@/components/sehha/BranchSwitch";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,10 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const path = settings.sehhaKey ? localePath(locale, `/sehha/${settings.sehhaKey}`) : "";
   const old = searchParams.old === "1";
-  const archivedCount = requests.filter((r) => r.status === "archived").length;
+  // One branch's record at a time (after a CSV correction, the branch it corrected).
+  const branch = sehhaBranch(searchParams.branch) ?? (searchParams.csv === "khamis" ? "khamis" : "abha");
+  const ofBranch = requests.filter((r) => branchOfTab(r.tab) === branch);
+  const boardHref = (b: string, showOld: boolean) => localePath(locale, `/admin/sehha?branch=${b}${showOld ? "&old=1" : ""}#record`);
   const imported = requests.filter((r) => r.importKey && r.status === "archived" && !r.history.length).length;
   const n = (v?: string) => Number(v ?? 0).toLocaleString("en-US");
 
@@ -82,8 +86,8 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
           </h2>
           <p className="mt-1 text-sm text-ink-500">
             {ar
-              ? "ترفع منه الموظفات الطلبات الجديدة في تبويب الدور أو الفرع، ويغيّرن حالتها (طلبات آخر 30 يومًا). لا يحتاج تسجيل دخول، ويظهر أيضًا كبطاقة في صفحة «الأنظمة الإدارية» للموظفين."
-              : "Staff add new requests under their floor or branch and change their status (the last 30 days). No sign-in needed; it is also a card on the staff «Administrative systems» page."}
+              ? "تختار منه الموظفة الفرع أولًا (أبها حسب الأدوار، أو الخميس)، ثم ترفع الطلبات الجديدة في سجل فرعها فقط، وتغيّر حالتها (طلبات آخر 30 يومًا). لا يحتاج تسجيل دخول، ويظهر أيضًا كبطاقة في صفحة «الأنظمة الإدارية» للموظفين."
+              : "Staff choose the branch first (Abha by floor, or Khamis), then add new requests to that branch's own record and change their status (the last 30 days). No sign-in needed; it is also a card on the staff «Administrative systems» page."}
           </p>
           {path ? (
             <div className="mt-4 space-y-3">
@@ -154,13 +158,18 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
         )}
       </section>
 
-      <div className="mt-8">
+      <div id="record" className="mt-8 scroll-mt-6">
+        <div className="mb-4">
+          <BranchSwitch branch={branch} href={{ abha: boardHref("abha", old), khamis: boardHref("khamis", old) }} t={t} />
+        </div>
         <SehhaBoard
-          requests={old ? requests : requests.filter((r) => r.status !== "archived")}
+          key={branch}
+          branch={branch}
+          requests={old ? ofBranch : ofBranch.filter((r) => r.status !== "archived")}
           role="admin"
           doctors={names}
-          exportHref="/api/sehha/export"
-          archived={{ count: archivedCount, shown: old, href: localePath(locale, `/admin/sehha${old ? "" : "?old=1"}`) }}
+          exportHref={`/api/sehha/export?branch=${branch}`}
+          archived={{ count: ofBranch.filter((r) => r.status === "archived").length, shown: old, href: boardHref(branch, !old) }}
           t={t}
         />
       </div>

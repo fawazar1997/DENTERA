@@ -1,5 +1,5 @@
 import type { Locale } from "./i18n";
-import type { SehhaKind, SehhaRelation, SehhaStatus, SehhaTab } from "./sehha";
+import type { SehhaBranch, SehhaKind, SehhaRelation, SehhaStatus, SehhaTab } from "./sehha";
 
 const ar = {
   title: "طلبات منصة صحة",
@@ -8,6 +8,14 @@ const ar = {
   staffHintOld: "غيّري حالة الطلب من الجدول أو من داخله. ما مضى عليه أكثر من 30 يومًا، ومنه السجل السابق، للاطلاع فقط.",
   tabs: { f3: "الدور الثالث", f4: "الدور الرابع", f5: "الدور الخامس", khamis: "فرع الخميس" } as Record<SehhaTab, string>,
   all: "الكل",
+  branches: { abha: "فرع أبها", khamis: "فرع الخميس" } as Record<SehhaBranch, string>,
+  chooseBranch: "اختر الفرع",
+  chooseBranchHint: "لكل فرع سجل طلبات مستقل",
+  changeBranch: "تغيير الفرع",
+  enter: "دخول",
+  branchOver: { abha: "عيادات دنتيرا · حسب الأدوار", khamis: "عيادات دنتيرا · فرع" } as Record<SehhaBranch, string>,
+  branchCity: { abha: "أبها", khamis: "الخميس" } as Record<SehhaBranch, string>,
+  newCount: "طلبات جديدة:",
   col: {
     entryDate: "تاريخ الدخول",
     fileNo: "رقم الملف",
@@ -129,6 +137,14 @@ const en: typeof ar = {
   staffHintOld: "Change a request's status in the table or inside it. Anything older than 30 days, old records included, is to view only.",
   tabs: { f3: "3rd floor", f4: "4th floor", f5: "5th floor", khamis: "Khamis branch" },
   all: "All",
+  branches: { abha: "Abha branch", khamis: "Khamis branch" },
+  chooseBranch: "Choose the branch",
+  chooseBranchHint: "Each branch has its own record of requests",
+  changeBranch: "Change branch",
+  enter: "Enter",
+  branchOver: { abha: "Dentera Clinics · by floor", khamis: "Dentera Clinics · Branch" },
+  branchCity: { abha: "Abha", khamis: "Khamis" },
+  newCount: "New requests:",
   col: {
     entryDate: "Entry date",
     fileNo: "File no.",

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE, sessionUser } from "@/lib/auth";
 import { canUseSection } from "@/lib/adminRoles";
 import { getSettings } from "@/lib/db";
-import { readSehha, sehhaRole, SEHHA_TABS, type SehhaRequest } from "@/lib/sehha";
+import { BRANCH_TABS, readSehha, sehhaBranch, sehhaRole, SEHHA_TABS, type SehhaRequest } from "@/lib/sehha";
 import { sehhaText } from "@/lib/sehhaText";
 import { multiSheetWorkbook } from "@/lib/xlsxWrite";
 
@@ -15,7 +15,7 @@ const dmy = (day: string) => {
 
 /**
  * The requests as an Excel file with the spreadsheet's sheets and columns (and the status):
- * for the supervisor's link (?key=) and the control panel only. The old spreadsheet's records
+ * one branch's (?branch=) or both, for the supervisor's link (?key=) and the control panel only. The old spreadsheet's records
  * are in the supervisor's file only when the control panel shows them there.
  */
 export async function GET(request: NextRequest) {
@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
   if (!allowed) return new NextResponse("Not found", { status: 404 });
 
   const t = sehhaText("ar");
+  const branch = sehhaBranch(request.nextUrl.searchParams.get("branch"));
   const { requests: all } = await readSehha();
   const requests = key && (await getSettings()).sehhaOldForSupervisor !== true ? all.filter((r) => r.status !== "archived") : all;
   const headers = [
@@ -77,7 +78,7 @@ export async function GET(request: NextRequest) {
   });
   const sorted = [...requests].sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.createdAt.localeCompare(b.createdAt));
   const file = multiSheetWorkbook(
-    SEHHA_TABS.map((tab) => ({
+    (branch ? BRANCH_TABS[branch] : SEHHA_TABS).map((tab) => ({
       sheet: t.tabs[tab],
       headers,
       widths: [14, 12, 28, 16, 16, 18, 26, 22, 14, 24, 20, 30, 18, 28, 14, 18, 18, 18, 26],
@@ -86,7 +87,7 @@ export async function GET(request: NextRequest) {
       rows: sorted.filter((r) => r.tab === tab).map(row),
     }))
   );
-  const name = `بيانات_المراجعين_لمنصة_صحة_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const name = `بيانات_المراجعين_لمنصة_صحة_${branch ? `${t.branches[branch].replace(" ", "_")}_` : ""}${new Date().toISOString().slice(0, 10)}.xlsx`;
   return new NextResponse(Buffer.from(file), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
