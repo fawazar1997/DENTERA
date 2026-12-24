@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Lock, MapPin } from "lucide-react";
+import { Lock, MapPin } from "lucide-react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { getDoctors, getSettings } from "@/lib/db";
 import { branchOfTab, readSehha, sehhaBranch, sehhaRole, SEHHA_BRANCHES, STAFF_DAYS } from "@/lib/sehha";
@@ -10,6 +10,9 @@ import { supervisorText } from "@/lib/supervisorText";
 import { SehhaBoard } from "@/components/sehha/SehhaBoard";
 import { BranchSwitch } from "@/components/sehha/BranchSwitch";
 import { Logo } from "@/components/Logo";
+import { HeaderNav } from "@/components/HeaderNav";
+import { DeviceHome } from "@/components/DeviceHome";
+import { documentsText } from "@/lib/documentsText";
 import { BRANCH_CARD, BranchCardFace } from "@/components/BranchCard";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +46,6 @@ export default async function SehhaPage({ params, searchParams }: { params: { lo
   const branch = sehhaBranch(searchParams.branch);
   const page = `/sehha/${params.key}`;
   const other = ar ? "en" : "ar";
-  const Back = ar ? ArrowRight : ArrowLeft;
   return (
     <div className="min-h-screen">
       <header className="bg-ink-950">
@@ -57,17 +59,15 @@ export default async function SehhaPage({ params, searchParams }: { params: { lo
               {other === "ar" ? "العربية" : "English"}
             </Link>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-sand-200">
               <Lock className="h-3.5 w-3.5" />
               {role === "supervisor" ? st.internal : t.internalStaff}
             </span>
-            {role === "supervisor" && (
-              <Link href={localePath(locale, `/supervisor/${params.key}`)} className="inline-flex items-center gap-1 text-xs font-semibold text-sand-200 hover:text-white">
-                <Back className="h-3.5 w-3.5" />
-                {st.home}
-              </Link>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <HeaderNav locale={locale} back={branch ? page : undefined} home={role === "supervisor" ? { href: `/supervisor/${params.key}`, label: st.home } : undefined} />
+              {role === "staff" && <DeviceHome locale={locale} labels={{ systems: documentsText(locale).back, supervisor: st.home }} />}
+            </div>
           </div>
         </div>
       </header>

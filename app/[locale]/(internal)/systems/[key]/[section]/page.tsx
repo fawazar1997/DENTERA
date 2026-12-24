@@ -8,6 +8,7 @@ import { documentDate, documentKind, isNewDocument } from "@/lib/documents";
 import { DocIcon } from "@/components/DocIcon";
 import { DocumentList } from "@/components/DocumentList";
 import { SystemsHeader } from "@/components/SystemsHeader";
+import { supervisorText } from "@/lib/supervisorText";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,8 @@ export default async function SystemsSectionPage({
   params: { locale: string; key: string; section: string };
 }) {
   const locale: Locale = isLocale(params.locale) ? params.locale : defaultLocale;
-  if (!(await formsKeyRole(params.key))) notFound();
+  const role = await formsKeyRole(params.key);
+  if (!role) notFound();
   const [categories, documents] = await Promise.all([getDocCategories(), getStaffDocuments()]);
   const category = categories.find((c) => c.id === params.section);
   if (!category) notFound();
@@ -54,7 +56,8 @@ export default async function SystemsSectionPage({
         title={t.hubTitle}
         badge={t.internal}
         switchPath={`/systems/${params.key}/${category.id}`}
-        home={{ href: `/systems/${params.key}`, label: t.back }}
+        back={role === "supervisor" ? `/systems/${params.key}` : undefined}
+        home={role === "supervisor" ? { href: `/supervisor/${params.key}`, label: supervisorText(locale).home } : { href: `/systems/${params.key}`, label: t.back }}
       />
       <main className="container-x py-6 sm:py-8">
         <div className="mx-auto max-w-4xl">

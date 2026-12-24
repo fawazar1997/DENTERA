@@ -16,6 +16,7 @@ import { supervisorText } from "@/lib/supervisorText";
 import { DocIcon } from "@/components/DocIcon";
 import { RiyalIcon } from "@/components/RiyalIcon";
 import { SystemsHeader } from "@/components/SystemsHeader";
+import { RememberHome } from "@/components/DeviceHome";
 
 export const dynamic = "force-dynamic";
 
@@ -105,6 +106,7 @@ export default async function SystemsHubPage({ params }: { params: { locale: str
 
   return (
     <div className="min-h-screen">
+      <RememberHome path={role === "supervisor" ? `/supervisor/${params.key}` : `/systems/${params.key}`} />
       <SystemsHeader
         locale={locale}
         title={t.hubTitle}

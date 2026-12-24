@@ -6,6 +6,9 @@ import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { getDirectoryData, isValidDirectoryKey } from "@/lib/directory";
 import { DoctorDirectory } from "@/components/DoctorDirectory";
 import { Logo } from "@/components/Logo";
+import { DeviceHome } from "@/components/DeviceHome";
+import { documentsText } from "@/lib/documentsText";
+import { supervisorText } from "@/lib/supervisorText";
 
 export const dynamic = "force-dynamic";
 
@@ -51,10 +54,13 @@ export default async function StaffDirectoryPage({
               {other === "ar" ? "العربية" : "English"}
             </Link>
           </div>
-          <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-sand-200">
-            <Lock className="h-3.5 w-3.5 flex-shrink-0" />
-            {data.dict.admin.internalOnly}
-          </span>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-sand-200">
+              <Lock className="h-3.5 w-3.5 flex-shrink-0" />
+              {data.dict.admin.internalOnly}
+            </span>
+            <DeviceHome locale={locale} labels={{ systems: documentsText(locale).back, supervisor: supervisorText(locale).home }} />
+          </div>
         </div>
       </header>
       <main className="container-x min-w-0 py-5 sm:py-6">

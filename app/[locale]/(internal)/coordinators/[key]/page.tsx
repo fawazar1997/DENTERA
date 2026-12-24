@@ -2,7 +2,7 @@ import { COORDINATORS_PAUSED } from "@/lib/features";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { bookingsRole } from "@/lib/bookings";
 import { riyadhDate } from "@/lib/financeMetrics";
@@ -12,6 +12,7 @@ import type { CoordinatorsView as View } from "@/lib/coordinatorData";
 import { supervisorText } from "@/lib/supervisorText";
 import { CoordinatorsView, coordState } from "@/components/coordinators/CoordinatorsView";
 import { Logo } from "@/components/Logo";
+import { HeaderNav } from "@/components/HeaderNav";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,6 @@ export default async function SupervisorCoordinatorsPage({ params, searchParams 
   const months: string[] = [];
   for (let m = riyadhDate().slice(0, 7), i = 0; i < 12; i++, m = prevMonth(m)) months.unshift(m);
   const other = ar ? "en" : "ar";
-  const Back = ar ? ArrowRight : ArrowLeft;
   // A coordinator's link: the other coordinators are dropped here, on the server.
   const own = (v: View): View => (me ? { ...v, coordinators: v.coordinators.filter((c) => c.id === me.id) } : v);
   const load = async (m: string) => own(await loadCoordinatorsView(m, lang));
@@ -61,17 +61,12 @@ export default async function SupervisorCoordinatorsPage({ params, searchParams 
               {other === "ar" ? "العربية" : "English"}
             </Link>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-sand-200">
               <Lock className="h-3.5 w-3.5" />
               {me ? t.coordinatorPrivate : t.internal}
             </span>
-            {supervisor && (
-              <Link href={localePath(locale, `/supervisor/${params.key}`)} className="inline-flex items-center gap-1 text-xs font-semibold text-sand-200 hover:text-white">
-                <Back className="h-3.5 w-3.5" />
-                {t.home}
-              </Link>
-            )}
+            {supervisor && <HeaderNav locale={locale} home={{ href: `/supervisor/${params.key}`, label: t.home }} />}
           </div>
         </div>
       </header>

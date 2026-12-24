@@ -28,6 +28,7 @@ import { clinicSystems } from "@/lib/clinicSystems";
 import { SYSTEM_ICONS } from "@/components/SystemIcons";
 import { RiyalIcon } from "@/components/RiyalIcon";
 import { Logo } from "@/components/Logo";
+import { RememberHome } from "@/components/DeviceHome";
 
 export const dynamic = "force-dynamic";
 
@@ -104,6 +105,7 @@ export default async function SupervisorHomePage({ params }: { params: { locale:
 
   return (
     <div className="min-h-screen">
+      <RememberHome path={`/supervisor/${params.key}`} />
       <header className="bg-ink-950">
         <div className="container-x py-4">
           <div className="flex items-center justify-between gap-3">

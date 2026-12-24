@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { LayoutGrid, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { localePath, type Locale } from "@/lib/i18n";
 import { Logo } from "./Logo";
+import { HeaderNav } from "./HeaderNav";
 
 /**
  * The header of the staff administrative systems pages: logo, title,
@@ -13,6 +14,7 @@ export function SystemsHeader({
   title,
   badge,
   switchPath,
+  back,
   home,
 }: {
   locale: Locale;
@@ -20,6 +22,8 @@ export function SystemsHeader({
   badge: string;
   /** This page's path without the locale, for the language switch. */
   switchPath: string;
+  /** The step before, when it isn't the home itself. */
+  back?: string;
   home?: { href: string; label: string };
 }) {
   const other = locale === "ar" ? "en" : "ar";
@@ -43,15 +47,9 @@ export function SystemsHeader({
             <Lock className="h-3.5 w-3.5 flex-shrink-0" />
             {badge}
           </span>
-          {home && (
-            <Link
-              href={localePath(locale, home.href)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-ink-950 hover:bg-sand-100"
-            >
-              <LayoutGrid className="h-4 w-4 flex-shrink-0" />
-              {home.label}
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <HeaderNav locale={locale} back={back} home={home} />
+          </div>
         </div>
       </div>
     </header>

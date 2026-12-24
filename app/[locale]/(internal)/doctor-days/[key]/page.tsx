@@ -13,6 +13,7 @@ import { DAY_NAMES, WEEK_ORDER } from "@/lib/hours";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import { DoctorHoursPicker } from "@/components/DoctorHoursPicker";
 import { Logo } from "@/components/Logo";
+import { HeaderNav } from "@/components/HeaderNav";
 import { riyadhDate } from "@/lib/financeMetrics";
 
 export const dynamic = "force-dynamic";
@@ -79,15 +80,14 @@ export default async function SupervisorDoctorDaysPage({
               {other === "ar" ? "العربية" : "English"}
             </Link>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-sand-200">
               <Lock className="h-3.5 w-3.5 flex-shrink-0" />
               {t.internal}
             </span>
-            <Link href={localePath(locale, `/supervisor/${params.key}`)} className="inline-flex items-center gap-1 text-xs font-semibold text-sand-200 hover:text-white">
-              <Back className="h-3.5 w-3.5" />
-              {t.home}
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <HeaderNav locale={locale} home={{ href: `/supervisor/${params.key}`, label: t.home }} />
+            </div>
           </div>
         </div>
       </header>
