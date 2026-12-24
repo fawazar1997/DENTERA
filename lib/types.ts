@@ -21,6 +21,8 @@ export type Doctor = {
   departmentId: string;
   /** Other departments the doctor also works in. */
   extraDepartmentIds?: string[];
+  /** The doctor's name(s) in the clinic system when written differently there (one per line), for the dashboards. */
+  pmsNames?: string;
   /** Short summary shown on the doctor card and at the top of the profile. */
   bioEn?: string;
   bioAr?: string;

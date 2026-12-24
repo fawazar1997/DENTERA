@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE, sessionUser, verifySessionToken, type AdminUser } from "./auth";
@@ -32,6 +32,7 @@ import {
   updateDoctor,
   updatePartner,
 } from "./db";
+import { FINANCE_DATA_TAG } from "./privateBlob";
 import { deleteImage, uploadImage } from "./blob";
 import { scheduleFromForm } from "./hours";
 import { isBookingExtension } from "./extensions";
@@ -116,6 +117,12 @@ function revalidateAll() {
   revalidatePath("/", "layout");
 }
 
+/** After a doctor's change: the dashboards match doctors by name, so their kept figures are refreshed too. */
+function revalidateDoctors() {
+  revalidateTag(FINANCE_DATA_TAG);
+  revalidateAll();
+}
+
 /** The doctor's own hours, for the branches ticked both to work at and to set hours for. */
 function doctorHours(formData: FormData) {
   const branchIds = new Set(formData.getAll("branchIds").map(String));
@@ -169,6 +176,7 @@ function doctorFields(formData: FormData) {
     languagesAr: optStr(formData, "languagesAr"),
     branchIds: formData.getAll("branchIds").map(String),
     hours: doctorHours(formData),
+    pmsNames: optStr(formData, "pmsNames"),
     coordinationNumber: optStr(formData, "coordinationNumber"),
     extensions: doctorExtensions(formData),
     showInDirectory: formData.get("showInDirectory") === "on",
@@ -183,7 +191,7 @@ export async function createDoctorAction(formData: FormData) {
   const photoUrl = await uploadImage(fileOrNull(formData, "photo"), "doctors");
   await createDoctor({ ...doctorFields(formData), photoUrl });
   await logActivity(user, "/doctors", "create", str(formData, "nameAr"));
-  revalidateAll();
+  revalidateDoctors();
 }
 
 export async function updateDoctorAction(formData: FormData) {
@@ -197,7 +205,7 @@ export async function updateDoctorAction(formData: FormData) {
   await updateDoctor(id, { ...doctorFields(formData), photoUrl });
   if (oldPhotoUrl && oldPhotoUrl !== photoUrl) await deleteImage(oldPhotoUrl);
   await logActivity(user, "/doctors", "update", str(formData, "nameAr"));
-  revalidateAll();
+  revalidateDoctors();
 }
 
 export async function deleteDoctorAction(formData: FormData) {
@@ -207,7 +215,7 @@ export async function deleteDoctorAction(formData: FormData) {
   const photoUrl = (await getDoctor(id))?.photoUrl;
   if (await deleteDoctor(id)) await deleteImage(photoUrl);
   await logActivity(user, "/doctors", "delete", name);
-  revalidateAll();
+  revalidateDoctors();
 }
 
 export async function createDepartmentAction(formData: FormData) {

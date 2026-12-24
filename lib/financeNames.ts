@@ -43,8 +43,29 @@ function found(word: string, pms: PmsName): boolean {
   return p.length >= 3 && pms.plain.includes(p);
 }
 
-/** The official doctor a PMS name belongs to (first and last names must match; the best match wins). */
+/** A PMS name as compared with a doctor's own list of them: no title, branch, spaces or punctuation. */
+const pmsKey = (name: string) =>
+  name
+    .replace(/\s*-\s*(khamis|abha)\s*$/i, "")
+    .replace(/^\s*(prof|dr)\b\.?\s*/i, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+
+/** The one doctor whose «name in the clinic system» this is (control panel → Doctors). */
+function namedDoctor(pmsName: string, doctors: Doctor[]): Doctor | undefined {
+  const key = pmsKey(pmsName);
+  if (!key) return undefined;
+  const hits = doctors.filter((d) => d.pmsNames?.split(/[\n,،]/).some((n) => pmsKey(n) === key));
+  return hits.length === 1 ? hits[0] : undefined;
+}
+
+/**
+ * The official doctor a PMS name belongs to: the one it was written for in the control panel, else
+ * by spelling (first and last names must match; the best match wins).
+ */
 export function officialDoctor(pmsName: string, doctors: Doctor[]): Doctor | undefined {
+  const named = namedDoctor(pmsName, doctors);
+  if (named) return named;
   const pmsWords = words(pmsName.replace(/\s*-\s*(khamis|abha)\s*$/i, ""));
   const pms: PmsName = {
     plain: pmsWords.map((w) => plain(w).replace(/^al(?=.{3})/, "")).join(""),

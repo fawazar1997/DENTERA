@@ -152,6 +152,11 @@ export function DoctorForm({
           <p className="mt-1 text-xs text-ink-400">{dict.admin.coordinationHint}</p>
         </div>
         <div>
+          <label className="label">{dict.admin.pmsNames}</label>
+          <textarea name="pmsNames" dir="ltr" rows={2} defaultValue={doctor?.pmsNames} className="input" />
+          <p className="mt-1 text-xs text-ink-400">{dict.admin.pmsNamesHint}</p>
+        </div>
+        <div>
           <label className="label">{dict.admin.yearsExperience}</label>
           <input
             name="yearsExperience"
