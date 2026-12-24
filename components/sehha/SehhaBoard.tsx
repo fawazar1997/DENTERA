@@ -29,7 +29,8 @@ import { pasteDay, requestText } from "./copyText";
 
 type Role = "staff" | "supervisor" | "admin";
 
-const NAME_KEY = "dentera-sehha-name";
+/** Where the employee's name used to be remembered: the clinic's devices are shared, so it is only cleared now. */
+const OLD_NAME_KEY = "dentera-sehha-name";
 const PAGE = 200;
 const TAB_KEY = "dentera-sehha-tab";
 
@@ -49,6 +50,13 @@ const store = {
       return localStorage.getItem(k) ?? "";
     } catch {
       return "";
+    }
+  },
+  remove(k: string) {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      // Nothing kept there.
     }
   },
   set(k: string, v: string) {
@@ -110,10 +118,13 @@ export function SehhaBoard({
   const [form, setForm] = useState<{ request?: SehhaRequest } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [flash, setFlash] = useState("");
+  // A status chosen in the table, waiting for the name of who changes it.
+  const [change, setChange] = useState<{ r: SehhaRequest; status: SehhaStatus } | null>(null);
   // Thousands of old records: drawn a page at a time.
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [tab, query, status, kind, period, dateFrom, dateTo, badId]);
 
+  useEffect(() => store.remove(OLD_NAME_KEY), []);
   // The staff's floor is remembered on the device.
   useEffect(() => {
     const saved = store.get(TAB_KEY) as SehhaTab;
@@ -325,14 +336,7 @@ export function SehhaBoard({
                       {viewOnly(r, role) ? (
                         <StatusBadge r={r} t={t} />
                       ) : (
-                        <QuickStatus
-                          r={r}
-                          admin={role === "admin"}
-                          linkKey={linkKey}
-                          t={t}
-                          onNeedName={() => setOpen(r.id)}
-                          onDone={(ok) => (ok ? saved(`${t.savedAs} ${store.get(NAME_KEY)}`) : setFlash(t.errors.server))}
-                        />
+                        <QuickStatus r={r} admin={role === "admin"} t={t} onPick={(status) => setChange({ r, status })} />
                       )}
                     </td>
                   </tr>
@@ -388,6 +392,19 @@ export function SehhaBoard({
           }}
         />
       )}
+      {change && (
+        <StatusChange
+          r={change.r}
+          status={change.status}
+          linkKey={linkKey}
+          t={t}
+          onClose={() => setChange(null)}
+          onSaved={(by) => {
+            setChange(null);
+            saved(`${t.savedAs} ${by}`);
+          }}
+        />
+      )}
       {shown && !form && (
         <Details
           r={shown}
@@ -416,45 +433,15 @@ function StatusBadge({ r, t }: { r: SehhaRequest; t: SehhaText }) {
   return <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[r.status]}`}>{t.statuses[r.status]}</span>;
 }
 
-/** The status in the table, changed in place. Every change carries a name: asked for in the details the first time. */
-function QuickStatus({
-  r,
-  admin,
-  linkKey,
-  t,
-  onNeedName,
-  onDone,
-}: {
-  r: SehhaRequest;
-  admin: boolean;
-  linkKey?: string;
-  t: SehhaText;
-  onNeedName: () => void;
-  onDone: (ok: boolean) => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  // The choice shows at once, until the refreshed list brings it.
-  const [chosen, setChosen] = useState<SehhaStatus | null>(null);
-  useEffect(() => setChosen(null), [r.updatedAt, r.status]);
-  const shown = chosen ?? r.status;
+/** The status in the table: choosing another one asks who is changing it, then saves. */
+function QuickStatus({ r, admin, t, onPick }: { r: SehhaRequest; admin: boolean; t: SehhaText; onPick: (status: SehhaStatus) => void }) {
   return (
     <select
-      value={shown}
-      disabled={busy}
+      value={r.status}
       aria-label={`${t.changeStatus}: ${r.patientName}`}
       onClick={(e) => e.stopPropagation()}
-      onChange={async (e) => {
-        const status = e.target.value as SehhaStatus;
-        const by = personName(store.get(NAME_KEY));
-        if (!by) return onNeedName();
-        setBusy(true);
-        setChosen(status);
-        const result = await setSehhaStatusAction({ key: linkKey, id: r.id, status, by }).catch(() => ({ ok: false }));
-        setBusy(false);
-        if (!result.ok) setChosen(null);
-        onDone(result.ok);
-      }}
-      className={`max-w-full cursor-pointer rounded-full border-0 py-1 pe-6 ps-2.5 text-xs font-bold focus:ring-2 focus:ring-primary-300 disabled:opacity-50 ${STATUS_STYLE[shown]}`}
+      onChange={(e) => onPick(e.target.value as SehhaStatus)}
+      className={`max-w-full cursor-pointer rounded-full border-0 py-1 pe-6 ps-2.5 text-xs font-bold focus:ring-2 focus:ring-primary-300 ${STATUS_STYLE[r.status]}`}
     >
       {choices(r, admin).map((s) => (
         <option key={s} value={s} className="bg-white text-ink-900">
@@ -462,6 +449,64 @@ function QuickStatus({
         </option>
       ))}
     </select>
+  );
+}
+
+/** Who is changing the status picked in the table: typed every time. */
+function StatusChange({ r, status, linkKey, t, onClose, onSaved }: { r: SehhaRequest; status: SehhaStatus; linkKey?: string; t: SehhaText; onClose: () => void; onSaved: (by: string) => void }) {
+  const [by, setBy] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <Sheet title={t.changeStatus} onClose={onClose}>
+      <form
+        className="space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!personName(by)) return setError(t.errors.editor);
+          setBusy(true);
+          setError("");
+          const result = await setSehhaStatusAction({ key: linkKey, id: r.id, status, note, by }).catch(() => ({ ok: false }));
+          setBusy(false);
+          if (!result.ok) return setError(t.errors.server);
+          onSaved(by.trim());
+        }}
+      >
+        <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-ink-900">
+          <span className="basis-full">{r.patientName}</span>
+          <StatusBadge r={r} t={t} />
+          <span className="text-ink-400" aria-hidden="true">
+            ←
+          </span>
+          <StatusBadge r={{ ...r, status }} t={t} />
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="label">{t.yourName}</span>
+            <input value={by} onChange={(e) => setBy(e.target.value)} autoFocus required minLength={2} maxLength={60} autoComplete="off" placeholder={t.enteredByPh} className="input" />
+          </label>
+          <label className="block">
+            <span className="label">{t.note}</span>
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} autoComplete="off" className="input" />
+          </label>
+        </div>
+        {error && (
+          <p role="alert" className="text-sm font-bold text-accent-800">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" disabled={busy} className="btn-primary">
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {t.save}
+          </button>
+          <button type="button" onClick={onClose} className="btn-outline">
+            {t.cancel}
+          </button>
+        </div>
+      </form>
+    </Sheet>
   );
 }
 
@@ -607,11 +652,6 @@ function RequestForm({
   const companionBirth = useMemo<DateValue>(() => ({ date: companion.birthDate, cal: companion.birthCal }), [companion.birthDate, companion.birthCal]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    const me = store.get(NAME_KEY);
-    if (request) setEditor(me);
-    else setV((x) => ({ ...x, enteredBy: x.enteredBy || me }));
-  }, [request]);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
 
   async function submit(e: React.FormEvent) {
@@ -621,7 +661,6 @@ function RequestForm({
     const result = await saveSehhaRequestAction({ ...v, companion: companion.open ? companion : undefined, key: linkKey, id: request?.id, editor }).catch(() => ({ ok: false as const, error: "server" as const }));
     setSaving(false);
     if (!result.ok) return setError(t.errors[result.error]);
-    store.set(NAME_KEY, (request ? editor : v.enteredBy).trim());
     onSaved();
   }
 
@@ -782,14 +821,14 @@ function RequestForm({
           {request ? (
             <label className="block min-w-0">
               {caption(t.editorName)}
-              <input value={editor} onChange={(e) => setEditor(e.target.value)} required minLength={2} maxLength={60} placeholder={t.enteredByPh} className="input" />
+              <input value={editor} onChange={(e) => setEditor(e.target.value)} required minLength={2} maxLength={60} autoComplete="off" placeholder={t.enteredByPh} className="input" />
               <span className="mt-1 block text-[11px] text-ink-500">
                 {t.editorHint}
                 {request.enteredBy && ` ${t.col.enteredBy}: ${request.enteredBy}`}
               </span>
             </label>
           ) : (
-            field("enteredBy", t.col.enteredBy, { required: true, maxLength: 60, placeholder: t.enteredByPh })
+            field("enteredBy", t.col.enteredBy, { required: true, autoComplete: "off", maxLength: 60, placeholder: t.enteredByPh })
           )}
           <label className="block sm:col-span-2">
             {caption(t.col.notes, true)}
@@ -830,14 +869,14 @@ function CorrectId({ r, linkKey, by, setBy, t, onSaved }: { r: SehhaRequest; lin
         const result = await setSehhaIdAction({ key: linkKey, id: r.id, nationalId: id, by }).catch(() => ({ ok: false as const, error: "server" as const }));
         setBusy(false);
         if (!result.ok) return setError(t.errors[result.error]);
-        store.set(NAME_KEY, by.trim());
+        setBy("");
         onSaved();
       }}
       className="mt-4 rounded-2xl bg-accent-50 p-4"
     >
       <label className="mb-3 block">
         <span className="label">{t.yourName}</span>
-        <input value={by} onChange={(e) => setBy(e.target.value)} required minLength={2} maxLength={60} className="input" />
+        <input value={by} onChange={(e) => setBy(e.target.value)} required minLength={2} maxLength={60} autoComplete="off" className="input" />
       </label>
       <label className="block">
         <span className="label">
@@ -882,26 +921,24 @@ function Details({
   const [by, setBy] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => setBy(store.get(NAME_KEY)), []);
   const locked = viewOnly(r, role);
   const canEdit = manage || (!locked && SEHHA_EDITABLE.includes(r.status));
 
   async function update() {
     setBusy(true);
     setError("");
-    // Remembered at once: the next change may come before this one is answered.
-    if (by.trim()) store.set(NAME_KEY, by.trim());
     const result = await setSehhaStatusAction({ key: linkKey, id: r.id, status, note, by }).catch(() => ({ ok: false }));
     setBusy(false);
     if (!result.ok) return setError(t.errors.server);
     setNote("");
+    // The next change is asked for a name again.
+    setBy("");
     onChanged(false);
   }
   async function remove() {
     if (!personName(by)) return setError(t.errors.editor);
     if (!window.confirm(t.deleteConfirm)) return;
     setBusy(true);
-    store.set(NAME_KEY, by.trim());
     const result = await deleteSehhaRequestAction({ key: linkKey, id: r.id, by }).catch(() => ({ ok: false }));
     setBusy(false);
     if (!result.ok) return setError(t.errors.server);
@@ -1006,7 +1043,7 @@ function Details({
             </label>
             <label className="block">
               <span className="label">{t.yourName}</span>
-              <input value={by} onChange={(e) => setBy(e.target.value)} maxLength={60} required className="input" />
+              <input value={by} onChange={(e) => setBy(e.target.value)} maxLength={60} required autoComplete="off" className="input" />
             </label>
             <label className="block">
               <span className="label">{t.note}</span>
