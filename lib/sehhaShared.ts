@@ -160,12 +160,16 @@ type Fields = Omit<SehhaRequest, "id" | "createdAt" | "updatedAt" | "status" | "
 const text = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
-/** The form's values cleaned and checked: the request's fields, or the first field that's wrong. */
-export function checkSehhaInput(input: SehhaInput, today: string): { ok: true; value: Fields } | { ok: false; field: SehhaField } {
+/**
+ * The form's values cleaned and checked: the request's fields, or the first field that's wrong.
+ * `old`: a record from the old spreadsheet, which can be years old and not say how long the leave was.
+ */
+export function checkSehhaInput(input: SehhaInput, today: string, old = false): { ok: true; value: Fields } | { ok: false; field: SehhaField } {
   const tab = SEHHA_TABS.find((t) => t === input.tab);
   const kind = SEHHA_KINDS.find((k) => k === input.kind) ?? "leave";
   const entryDate = text(input.entryDate, 10);
-  if (!tab || !isDay(entryDate) || dayDiff(today, entryDate) > 1 || dayDiff(entryDate, today) > 366) return { ok: false, field: "entryDate" };
+  const past = old ? 366 * 10 : 366;
+  if (!tab || !isDay(entryDate) || dayDiff(today, entryDate) > 1 || dayDiff(entryDate, today) > past) return { ok: false, field: "entryDate" };
   const patientName = text(input.patientName, 80);
   if (patientName.split(" ").length < 2 || patientName.length < 5) return { ok: false, field: "patientName" };
   const nationalId = cleanNationalId(String(input.nationalId ?? ""));
@@ -176,9 +180,9 @@ export function checkSehhaInput(input: SehhaInput, today: string): { ok: true; v
   if (doctor.length < 2) return { ok: false, field: "doctor" };
   const leaveFrom = text(input.leaveFrom, 10);
   const leaveTo = kind === "leave" ? text(input.leaveTo, 10) : "";
-  if (!isDay(leaveFrom) || Math.abs(dayDiff(leaveFrom, today)) > 366) return { ok: false, field: "leave" };
+  if (!isDay(leaveFrom) || dayDiff(today, leaveFrom) > 366 || dayDiff(leaveFrom, today) > past) return { ok: false, field: "leave" };
   // A sick leave has both ends (the same day for one day).
-  if (kind === "leave" && !leaveTo) return { ok: false, field: "leaveTo" };
+  if (kind === "leave" && !leaveTo && !old) return { ok: false, field: "leaveTo" };
   if (leaveTo && (!isDay(leaveTo) || dayDiff(leaveFrom, leaveTo) < 0 || dayDiff(leaveFrom, leaveTo) > 29)) return { ok: false, field: "leave" };
   const profession = text(input.profession, 60);
   const employer = text(input.employer, 80);

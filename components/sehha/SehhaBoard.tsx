@@ -14,7 +14,7 @@ import {
   type SehhaStatus,
   type SehhaTab,
 } from "@/lib/sehhaShared";
-import { deleteSehhaRequestAction, saveSehhaRequestAction, setSehhaStatusAction } from "@/lib/sehhaActions";
+import { deleteSehhaRequestAction, saveSehhaRequestAction, setSehhaIdAction, setSehhaStatusAction } from "@/lib/sehhaActions";
 import { periodRange, riyadhDay, PERIODS, type Period } from "@/lib/bookingPeriod";
 import type { SehhaText } from "@/lib/sehhaText";
 import { DoctorPicker, bareName } from "./DoctorPicker";
@@ -95,12 +95,14 @@ export function SehhaBoard({
   const [period, setPeriod] = useState<Period>("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  // Only those whose ID number couldn't be read.
+  const [badId, setBadId] = useState(false);
   const [form, setForm] = useState<{ request?: SehhaRequest } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [flash, setFlash] = useState("");
   // Thousands of old records: drawn a page at a time.
   const [limit, setLimit] = useState(PAGE);
-  useEffect(() => setLimit(PAGE), [tab, query, status, kind, period, dateFrom, dateTo]);
+  useEffect(() => setLimit(PAGE), [tab, query, status, kind, period, dateFrom, dateTo, badId]);
 
   // The staff's floor is remembered on the device.
   useEffect(() => {
@@ -132,7 +134,9 @@ export function SehhaBoard({
   }, [requests, period, dateFrom, dateTo, kind, query]);
   const tabCount = (v: SehhaTab | "all") => filtered.filter((r) => v === "all" || r.tab === v).length;
   const inTab = filtered.filter((r) => tab === "all" || r.tab === tab);
+  const badIds = manage ? inTab.filter((r) => !r.nationalId).length : 0;
   const results = inTab
+    .filter((r) => !badId || !r.nationalId)
     .filter((r) => !status || r.status === status)
     .sort((a, b) => b.entryDate.localeCompare(a.entryDate) || b.createdAt.localeCompare(a.createdAt));
   const statusCount = (s: SehhaStatus) => inTab.filter((r) => r.status === s).length;
@@ -204,6 +208,16 @@ export function SehhaBoard({
               {t.statuses[s]} <span className="opacity-70">({statusCount(s)})</span>
             </button>
           ))}
+          {(badIds > 0 || badId) && (
+            <button
+              type="button"
+              aria-pressed={badId}
+              onClick={() => setBadId(!badId)}
+              className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${badId ? "bg-ink-950 text-white" : "bg-accent-50 text-accent-800 hover:bg-accent-100"}`}
+            >
+              {t.needId} <span className="opacity-70">({badIds})</span>
+            </button>
+          )}
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
@@ -557,7 +571,7 @@ function RequestForm({
     kind: request?.kind ?? "leave",
     leaveFrom: request ? request.leaveFrom : today,
     // One day is kept without an end; the old file's records may just not say it.
-    leaveTo: request?.leaveTo ?? (request && request.kind === "leave" && (!request.importKey || request.history.some((h) => h.edit)) ? request.leaveFrom : ""),
+    leaveTo: request?.leaveTo ?? (request && request.kind === "leave" && !request.importKey ? request.leaveFrom : ""),
     enteredBy: request?.enteredBy ?? "",
     notes: request?.notes ?? "",
   }));
@@ -686,7 +700,7 @@ function RequestForm({
               required
               written={request?.raw?.leave}
             />
-            {v.kind === "leave" && <DateField label={t.leaveTo} value={day("leaveTo")} onChange={setDay("leaveTo")} t={t} required min={v.leaveFrom} />}
+            {v.kind === "leave" && <DateField label={t.leaveTo} value={day("leaveTo")} onChange={setDay("leaveTo")} t={t} required={!request?.importKey} min={v.leaveFrom} />}
           </div>
           {v.kind === "leave" && v.leaveFrom && v.leaveTo >= v.leaveFrom && (
             <p className="mt-2 text-xs font-bold text-primary-800">
@@ -769,6 +783,43 @@ function RequestForm({
         </div>
       </form>
     </Sheet>
+  );
+}
+
+/** Types the right ID number into a record whose number was damaged, without the rest of the form. */
+function CorrectId({ r, linkKey, by, t, onSaved }: { r: SehhaRequest; linkKey?: string; by: string; t: SehhaText; onSaved: () => void }) {
+  const [id, setId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError("");
+        const result = await setSehhaIdAction({ key: linkKey, id: r.id, nationalId: id, by }).catch(() => ({ ok: false as const, error: "server" as const }));
+        setBusy(false);
+        if (!result.ok) return setError(t.errors[result.error]);
+        onSaved();
+      }}
+      className="mt-4 rounded-2xl bg-accent-50 p-4"
+    >
+      <label className="block">
+        <span className="label">
+          {t.rightId} <span className="text-xs font-normal text-ink-500">({r.raw?.nationalId ? <bdi>{`${t.written}: ${r.raw.nationalId}`}</bdi> : t.noId})</span>
+        </span>
+        <span className="flex gap-2">
+          <input value={id} onChange={(e) => setId(e.target.value)} required inputMode="numeric" dir="ltr" maxLength={20} autoComplete="off" className="input min-w-0" />
+          <button type="submit" disabled={busy} className="btn-primary shrink-0">
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {t.save}
+          </button>
+        </span>
+      </label>
+      <p className={`mt-1.5 text-xs ${error ? "font-bold text-accent-800" : "text-ink-500"}`} role={error ? "alert" : undefined}>
+        {error || t.rightIdHint}
+      </p>
+    </form>
   );
 }
 
@@ -863,6 +914,7 @@ function Details({
           {t.copyAll}
         </CopyButton>
       </div>
+      {manage && !r.nationalId && <CorrectId r={r} linkKey={linkKey} by={by} t={t} onSaved={() => onChanged(false)} />}
       <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {rows.map(({ label, value, copy }) => {
           const values = (Array.isArray(copy) ? copy : [copy]).filter((x): x is string => Boolean(x));

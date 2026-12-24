@@ -77,4 +77,11 @@ describe("Sehha request checks", () => {
     const plain = checkSehhaInput({ ...base, companion: { name: c.name, nationalId: c.nationalId, relation: "x" } }, today);
     expect(plain.ok && plain.value.companion).toEqual({ name: c.name, nationalId: "1000000009" });
   });
+
+  it("an old record can be years old and not say when the leave ended; a new one can't", () => {
+    const old = { ...base, entryDate: "2023-10-02", leaveFrom: "2023-10-02", leaveTo: "" };
+    expect(checkSehhaInput(old, today, true).ok).toBe(true);
+    expect(checkSehhaInput(old, today)).toEqual({ ok: false, field: "entryDate" });
+    expect(checkSehhaInput({ ...old, leaveFrom: "2029-10-02" }, today, true)).toEqual({ ok: false, field: "leave" });
+  });
 });

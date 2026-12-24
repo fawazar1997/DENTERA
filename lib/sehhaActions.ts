@@ -12,7 +12,9 @@ import { riyadhDate } from "./financeMetrics";
 import {
   changeSehha,
   checkSehhaInput,
+  cleanNationalId,
   newSehhaId,
+  readSehha,
   sehhaRole,
   SEHHA_EDITABLE,
   SEHHA_STATUSES,
@@ -61,7 +63,9 @@ export async function saveSehhaRequestAction(input: SehhaInput & { key?: string;
   const role = await who(input.key);
   if (!role) return { ok: false, error: "server" };
   const today = riyadhDate();
-  const checked = checkSehhaInput(input, today);
+  // Whether it's a record from the old spreadsheet is the store's to say, not the form's.
+  const imported = Boolean(input.id && (await readSehha()).requests.find((r) => r.id === input.id)?.importKey);
+  const checked = checkSehhaInput(input, today, imported);
   if (!checked.ok) return { ok: false, error: checked.field };
   const old = await seesOld(role);
   const at = new Date().toISOString();
@@ -138,6 +142,29 @@ export async function setSehhaStatusAction(input: { key?: string; id: string; st
     done();
   }
   return { ok };
+}
+
+/** Supervisor / control panel: the right ID number for a record whose number couldn't be read; nothing else changes. */
+export async function setSehhaIdAction(input: { key?: string; id: string; nationalId: string; by?: string }): Promise<{ ok: true } | { ok: false; error: "nationalId" | "server" }> {
+  const role = await who(input.key);
+  if (role !== "supervisor" && role !== "admin") return { ok: false, error: "server" };
+  const nationalId = cleanNationalId(String(input.nationalId ?? ""));
+  if (!nationalId) return { ok: false, error: "nationalId" };
+  const old = await seesOld(role);
+  const by = String(input.by ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || (role === "admin" ? "لوحة التحكم" : "المشرف");
+  const at = new Date().toISOString();
+  const ok = await changeSehha((file) => {
+    const found = file.requests.find((r) => r.id === input.id);
+    if (!found || found.nationalId || (found.status === "archived" && !old)) return { next: null, result: false };
+    const { nationalId: _, ...raw } = found.raw ?? {};
+    const next: SehhaRequest = { ...found, nationalId, raw, updatedAt: at, history: [...found.history, { at, by, note: "تصحيح رقم الهوية" }] };
+    if (!Object.keys(raw).length) delete next.raw;
+    return { next: { requests: file.requests.map((r) => (r.id === found.id ? next : r)) }, result: true };
+  }).catch(() => false);
+  if (!ok) return { ok: false, error: "server" };
+  await logActivity(role === "admin" ? await adminUser() : "supervisor", SECTION, "update", undefined);
+  done();
+  return { ok: true };
 }
 
 /** Supervisor / control panel: removes a request for good. */
