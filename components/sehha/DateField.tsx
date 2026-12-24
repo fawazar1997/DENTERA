@@ -23,9 +23,9 @@ export function convertDate(v: DateValue, to: Cal): string {
 }
 
 /**
- * A date picked from the Gregorian calendar. With `hijri` (the birth date), buttons switch to a
- * Hijri day, month and year: switching only changes how the date is shown, and it's stored in
- * the calendar it was picked in.
+ * A date picked from the Gregorian calendar. With `hijri` (the birth and leave dates), buttons
+ * switch to a Hijri day, month and year: switching only changes how the date is shown, and it's
+ * given back in the calendar it was picked in.
  */
 export function DateField({
   label,
@@ -37,6 +37,9 @@ export function DateField({
   min,
   max,
   written,
+  shown,
+  onShown,
+  years = [110, 0],
 }: {
   label: string;
   value: DateValue;
@@ -49,8 +52,15 @@ export function DateField({
   max?: string;
   /** What the old file had, when it couldn't be read as a date. */
   written?: string;
+  /** The calendar shown, when several fields switch together. */
+  shown?: Cal;
+  onShown?: (cal: Cal) => void;
+  /** Hijri years offered: how many before this one, and after it. */
+  years?: [number, number];
 }) {
-  const [cal, setCal] = useState<Cal>(both ? value.cal : "g");
+  const [own, setOwn] = useState<Cal>(both ? value.cal : "g");
+  const cal = shown ?? own;
+  const setCal = onShown ?? setOwn;
   const greg = useMemo(() => convertDate(value, "g"), [value]);
   const hijri = useMemo(() => convertDate(value, "h"), [value]);
 
@@ -62,7 +72,7 @@ export function DateField({
   const [y, m, d] = draft;
   const has30 = useMemo(() => !y || !m || Boolean(gregorianOfHijri(Number(y), Number(m), 30)), [y, m]);
   const thisYear = Number(hijriOf(new Date().toISOString().slice(0, 10)).slice(0, 4));
-  const list = Array.from({ length: 111 }, (_, i) => thisYear - i);
+  const list = Array.from({ length: years[0] + years[1] + 1 }, (_, i) => thisYear + years[1] - i);
   if (y && !list.includes(Number(y))) list.push(Number(y));
 
   const pickHijri = (next: [string, string, string]) => {

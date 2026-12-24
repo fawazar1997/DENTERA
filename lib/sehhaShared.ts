@@ -158,6 +158,7 @@ export type SehhaField =
   | "leave"
   | "leaveTo"
   | "enteredBy"
+  | "editor"
   | "entryDate"
   | "companionName"
   | "companionId"
@@ -170,7 +171,7 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z
 
 /**
  * The form's values cleaned and checked: the request's fields, or the first field that's wrong.
- * `old`: a record from the old spreadsheet, which can be years old and not say how long the leave was.
+ * `old`: a record from the old spreadsheet, which can be years old and not say how long the leave was or who entered it.
  */
 export function checkSehhaInput(input: SehhaInput, today: string, old = false): { ok: true; value: Fields } | { ok: false; field: SehhaField } {
   const tab = SEHHA_TABS.find((t) => t === input.tab);
@@ -216,7 +217,7 @@ export function checkSehhaInput(input: SehhaInput, today: string, old = false): 
     };
   }
   const enteredBy = text(input.enteredBy, 60);
-  if (enteredBy.length < 2) return { ok: false, field: "enteredBy" };
+  if (enteredBy.length < 2 && !old) return { ok: false, field: "enteredBy" };
   const fileNo = latinDigits(text(input.fileNo, 20));
   const notes = text(input.notes, 300);
   return {
@@ -241,6 +242,15 @@ export function checkSehhaInput(input: SehhaInput, today: string, old = false): 
     },
   };
 }
+
+/** The name of whoever makes a change, or null when it isn't written. */
+export function personName(v: unknown): string | null {
+  const name = text(v, 60);
+  return name.length >= 2 ? name : null;
+}
+
+/** Who last changed a request after it was entered, and when. */
+export const lastChange = (r: Pick<SehhaRequest, "history" | "importKey">): SehhaHistory | undefined => (r.importKey ? r.history : r.history.slice(1)).at(-1);
 
 /** A Hijri date (Umm al-Qura) as a Gregorian day YYYY-MM-DD, or null if it isn't one. */
 export function gregorianOfHijri(y: number, m: number, d: number): string | null {

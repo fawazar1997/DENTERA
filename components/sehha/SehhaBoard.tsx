@@ -11,6 +11,9 @@ import {
   SEHHA_TABS,
   BRANCH_TABS,
   STAFF_DAYS,
+  hijriOf,
+  lastChange,
+  personName,
   type SehhaBranch,
   type SehhaRequest,
   type SehhaStatus,
@@ -20,7 +23,7 @@ import { deleteSehhaRequestAction, saveSehhaRequestAction, setSehhaIdAction, set
 import { periodRange, riyadhDay, PERIODS, type Period } from "@/lib/bookingPeriod";
 import type { SehhaText } from "@/lib/sehhaText";
 import { DoctorPicker, bareName } from "./DoctorPicker";
-import { DateField, type DateValue } from "./DateField";
+import { convertDate, DateField, type DateValue } from "./DateField";
 import { CopyButton } from "./CopyButton";
 import { pasteDay, requestText } from "./copyText";
 
@@ -63,6 +66,7 @@ const dmy = (day: string) => {
   const [y, m, d] = day.split("-");
   return `${Number(d)}/${Number(m)}/${y}`;
 };
+const when = (at: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Riyadh" }).format(new Date(at));
 const span = (a: string, b?: string) => (b ? Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1 : 1);
 
 export function SehhaBoard({
@@ -323,12 +327,11 @@ export function SehhaBoard({
                       ) : (
                         <QuickStatus
                           r={r}
-                          staff={!manage}
                           admin={role === "admin"}
                           linkKey={linkKey}
                           t={t}
                           onNeedName={() => setOpen(r.id)}
-                          onDone={(ok) => (ok ? saved(t.saved) : setFlash(t.errors.server))}
+                          onDone={(ok) => (ok ? saved(`${t.savedAs} ${store.get(NAME_KEY)}`) : setFlash(t.errors.server))}
                         />
                       )}
                     </td>
@@ -413,10 +416,9 @@ function StatusBadge({ r, t }: { r: SehhaRequest; t: SehhaText }) {
   return <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[r.status]}`}>{t.statuses[r.status]}</span>;
 }
 
-/** The status in the table, changed in place. The staff's changes carry their name: asked for in the details the first time. */
+/** The status in the table, changed in place. Every change carries a name: asked for in the details the first time. */
 function QuickStatus({
   r,
-  staff,
   admin,
   linkKey,
   t,
@@ -424,7 +426,6 @@ function QuickStatus({
   onDone,
 }: {
   r: SehhaRequest;
-  staff: boolean;
   admin: boolean;
   linkKey?: string;
   t: SehhaText;
@@ -444,8 +445,8 @@ function QuickStatus({
       onClick={(e) => e.stopPropagation()}
       onChange={async (e) => {
         const status = e.target.value as SehhaStatus;
-        const by = store.get(NAME_KEY).trim();
-        if (staff && by.length < 2) return onNeedName();
+        const by = personName(store.get(NAME_KEY));
+        if (!by) return onNeedName();
         setBusy(true);
         setChosen(status);
         const result = await setSehhaStatusAction({ key: linkKey, id: r.id, status, by }).catch(() => ({ ok: false }));
@@ -585,8 +586,9 @@ function RequestForm({
     enteredBy: request?.enteredBy ?? "",
     notes: request?.notes ?? "",
   }));
-  // Who entered it stays as it was; the old file's records have nobody, so it's asked for.
-  const named = (request?.enteredBy.trim().length ?? 0) >= 2;
+  // Who entered it stays as it was; whoever changes it now writes their own name.
+  const [editor, setEditor] = useState("");
+  const [leaveCal, setLeaveCal] = useState<DateValue["cal"]>("g");
   const [birthCal, setBirthCal] = useState<DateValue["cal"]>(request?.birthDate ? request.birthCal : "g");
   // The companion's fields open with a switch, and are only sent while it is on.
   const [companion, setCompanion] = useState(() => {
@@ -606,25 +608,29 @@ function RequestForm({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    if (!named) setV((x) => ({ ...x, enteredBy: x.enteredBy || store.get(NAME_KEY) }));
-  }, [named]);
+    const me = store.get(NAME_KEY);
+    if (request) setEditor(me);
+    else setV((x) => ({ ...x, enteredBy: x.enteredBy || me }));
+  }, [request]);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setSaving(true);
-    const result = await saveSehhaRequestAction({ ...v, companion: companion.open ? companion : undefined, key: linkKey, id: request?.id, editor: named ? store.get(NAME_KEY) : v.enteredBy }).catch(() => ({ ok: false as const, error: "server" as const }));
+    const result = await saveSehhaRequestAction({ ...v, companion: companion.open ? companion : undefined, key: linkKey, id: request?.id, editor }).catch(() => ({ ok: false as const, error: "server" as const }));
     setSaving(false);
     if (!result.ok) return setError(t.errors[result.error]);
-    if (!named) store.set(NAME_KEY, v.enteredBy);
+    store.set(NAME_KEY, (request ? editor : v.enteredBy).trim());
     onSaved();
   }
 
   const birth = useMemo<DateValue>(() => ({ date: v.birthDate, cal: birthCal }), [v.birthDate, birthCal]);
   type Day = "entryDate" | "leaveFrom" | "leaveTo";
   const day = (k: Day): DateValue => ({ date: v[k], cal: "g" });
-  const setDay = (k: Day) => (x: DateValue) => setV((all) => ({ ...all, [k]: x.date }));
+  // Kept as Gregorian days, whichever calendar they were picked in.
+  const setDay = (k: Day) => (x: DateValue) => setV((all) => ({ ...all, [k]: convertDate(x, "g") }));
+  const leaveDates = { hijri: true, shown: leaveCal, onShown: setLeaveCal, years: [request?.importKey ? 10 : 1, 1] as [number, number] };
 
   const caption = (label: string, optional = false) => (
     <span className="label">
@@ -709,10 +715,11 @@ function RequestForm({
               value={day("leaveFrom")}
               onChange={setDay("leaveFrom")}
               t={t}
+              {...leaveDates}
               required
               written={request?.raw?.leave}
             />
-            {v.kind === "leave" && <DateField label={t.leaveTo} value={day("leaveTo")} onChange={setDay("leaveTo")} t={t} required={!request?.importKey} min={v.leaveFrom} />}
+            {v.kind === "leave" && <DateField label={t.leaveTo} value={day("leaveTo")} onChange={setDay("leaveTo")} t={t} {...leaveDates} required={!request?.importKey} min={v.leaveFrom} />}
           </div>
           {v.kind === "leave" && v.leaveFrom && v.leaveTo >= v.leaveFrom && (
             <p className="mt-2 text-xs font-bold text-primary-800">
@@ -772,7 +779,18 @@ function RequestForm({
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          {field("enteredBy", t.col.enteredBy, { required: true, maxLength: 60, placeholder: t.enteredByPh, disabled: named })}
+          {request ? (
+            <label className="block min-w-0">
+              {caption(t.editorName)}
+              <input value={editor} onChange={(e) => setEditor(e.target.value)} required minLength={2} maxLength={60} placeholder={t.enteredByPh} className="input" />
+              <span className="mt-1 block text-[11px] text-ink-500">
+                {t.editorHint}
+                {request.enteredBy && ` ${t.col.enteredBy}: ${request.enteredBy}`}
+              </span>
+            </label>
+          ) : (
+            field("enteredBy", t.col.enteredBy, { required: true, maxLength: 60, placeholder: t.enteredByPh })
+          )}
           <label className="block sm:col-span-2">
             {caption(t.col.notes, true)}
             <textarea value={v.notes} onChange={set("notes")} maxLength={300} rows={2} className="input" />
@@ -799,7 +817,7 @@ function RequestForm({
 }
 
 /** Types the right ID number into a record whose number was damaged, without the rest of the form. */
-function CorrectId({ r, linkKey, by, t, onSaved }: { r: SehhaRequest; linkKey?: string; by: string; t: SehhaText; onSaved: () => void }) {
+function CorrectId({ r, linkKey, by, setBy, t, onSaved }: { r: SehhaRequest; linkKey?: string; by: string; setBy: (v: string) => void; t: SehhaText; onSaved: () => void }) {
   const [id, setId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -812,10 +830,15 @@ function CorrectId({ r, linkKey, by, t, onSaved }: { r: SehhaRequest; linkKey?: 
         const result = await setSehhaIdAction({ key: linkKey, id: r.id, nationalId: id, by }).catch(() => ({ ok: false as const, error: "server" as const }));
         setBusy(false);
         if (!result.ok) return setError(t.errors[result.error]);
+        store.set(NAME_KEY, by.trim());
         onSaved();
       }}
       className="mt-4 rounded-2xl bg-accent-50 p-4"
     >
+      <label className="mb-3 block">
+        <span className="label">{t.yourName}</span>
+        <input value={by} onChange={(e) => setBy(e.target.value)} required minLength={2} maxLength={60} className="input" />
+      </label>
       <label className="block">
         <span className="label">
           {t.rightId} <span className="text-xs font-normal text-ink-500">({r.raw?.nationalId ? <bdi>{`${t.written}: ${r.raw.nationalId}`}</bdi> : t.noId})</span>
@@ -875,9 +898,11 @@ function Details({
     onChanged(false);
   }
   async function remove() {
+    if (!personName(by)) return setError(t.errors.editor);
     if (!window.confirm(t.deleteConfirm)) return;
     setBusy(true);
-    const result = await deleteSehhaRequestAction({ key: linkKey, id: r.id }).catch(() => ({ ok: false }));
+    store.set(NAME_KEY, by.trim());
+    const result = await deleteSehhaRequestAction({ key: linkKey, id: r.id, by }).catch(() => ({ ok: false }));
     setBusy(false);
     if (!result.ok) return setError(t.errors.server);
     onChanged(true);
@@ -886,6 +911,8 @@ function Details({
   // Each detail, and what its button copies (nothing for what isn't pasted elsewhere, what
   // couldn't be read, or an estimated date). A leave of several days copies each end.
   const c = r.companion;
+  const changed = lastChange(r);
+  const hijri = (day: string) => dmy(hijriOf(day).replace(/\//g, "-"));
   const leaveDays = r.leaveFrom && !r.approx?.leave ? [r.leaveFrom, ...(r.leaveTo ? [r.leaveTo] : [])] : [];
   const rows: { label: string; value: ReactNode; copy?: string | string[] }[] = [
     { label: t.col.patientName, value: r.patientName, copy: r.patientName },
@@ -895,7 +922,16 @@ function Details({
     { label: t.col.profession, value: r.profession ?? "—", copy: r.profession },
     { label: t.col.employer, value: r.employer ?? "—", copy: r.employer },
     { label: t.col.doctor, value: r.doctor, copy: r.doctor === "—" ? undefined : r.doctor },
-    { label: t.col.leave, value: <Leave r={r} t={t} />, copy: leaveDays.map(pasteDay) },
+    { label: t.col.leave, value: (
+        <>
+          <Leave r={r} t={t} />
+          {leaveDays.length > 0 && (
+            <span className="block text-xs text-ink-500">
+              {leaveDays.map(hijri).join(" ← ")} {t.hijri}
+            </span>
+          )}
+        </>
+      ), copy: leaveDays.map(pasteDay) },
     { label: t.col.kind, value: t.kinds[r.kind] },
     { label: t.col.tab, value: t.tabs[r.tab] },
     ...(c
@@ -909,6 +945,7 @@ function Details({
       : []),
     { label: t.col.entryDate, value: <Entry r={r} t={t} /> },
     { label: t.col.enteredBy, value: r.enteredBy || "—" },
+    ...(changed ? [{ label: t.lastChange, value: `${changed.by} · ${when(changed.at)}` }] : []),
     { label: t.col.notes, value: r.notes ?? "—", copy: r.notes },
   ];
 
@@ -926,7 +963,7 @@ function Details({
           {t.copyAll}
         </CopyButton>
       </div>
-      {manage && !r.nationalId && <CorrectId r={r} linkKey={linkKey} by={by} t={t} onSaved={() => onChanged(false)} />}
+      {manage && !r.nationalId && <CorrectId r={r} linkKey={linkKey} by={by} setBy={setBy} t={t} onSaved={() => onChanged(false)} />}
       <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {rows.map(({ label, value, copy }) => {
           const values = (Array.isArray(copy) ? copy : [copy]).filter((x): x is string => Boolean(x));
@@ -969,7 +1006,7 @@ function Details({
             </label>
             <label className="block">
               <span className="label">{t.yourName}</span>
-              <input value={by} onChange={(e) => setBy(e.target.value)} maxLength={60} required={!manage} className="input" />
+              <input value={by} onChange={(e) => setBy(e.target.value)} maxLength={60} required className="input" />
             </label>
             <label className="block">
               <span className="label">{t.note}</span>
@@ -977,10 +1014,11 @@ function Details({
             </label>
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <button type="button" onClick={update} disabled={busy || (status === r.status && !note.trim()) || (!manage && by.trim().length < 2)} className="btn-primary">
+            <button type="button" onClick={update} disabled={busy || (status === r.status && !note.trim()) || !personName(by)} className="btn-primary">
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               {t.apply}
             </button>
+            {!personName(by) && <span className="text-xs font-bold text-accent-800">{t.errors.editor}</span>}
             {manage && (
               <button type="button" onClick={remove} disabled={busy} className="inline-flex items-center gap-1.5 text-sm font-bold text-accent-800 hover:underline">
                 <Trash2 className="h-4 w-4" />
@@ -1001,7 +1039,7 @@ function Details({
         {[...r.history].reverse().map((h, i) => (
           <li key={i} className="flex flex-wrap gap-x-2">
             <span className="tabular-nums text-ink-400" dir="ltr">
-              {new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Riyadh" }).format(new Date(h.at))}
+              {when(h.at)}
             </span>
             <span className="font-semibold text-ink-800">{h.by}</span>
             <span>{h.edit ? t.edited : h.status === "new" && i === r.history.length - 1 ? t.created : ""}</span>

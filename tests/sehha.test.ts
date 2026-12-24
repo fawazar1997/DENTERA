@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkSehhaInput, cleanBirthDate, cleanNationalId, hijriOf, type SehhaInput } from "@/lib/sehhaShared";
+import { checkSehhaInput, cleanBirthDate, cleanNationalId, hijriOf, lastChange, personName, type SehhaInput } from "@/lib/sehhaShared";
 
 // Synthetic values only (no real patient data).
 const base: SehhaInput = {
@@ -83,5 +83,25 @@ describe("Sehha request checks", () => {
     expect(checkSehhaInput(old, today, true).ok).toBe(true);
     expect(checkSehhaInput(old, today)).toEqual({ ok: false, field: "entryDate" });
     expect(checkSehhaInput({ ...old, leaveFrom: "2029-10-02" }, today, true)).toEqual({ ok: false, field: "leave" });
+  });
+});
+
+describe("who changed a request", () => {
+  it("a name is at least two letters", () => {
+    expect(personName("  سجى  ")).toBe("سجى");
+    expect(personName(" ")).toBeNull();
+    expect(personName(undefined)).toBeNull();
+  });
+  it("the last change isn't the entry itself, except on an old record", () => {
+    const entry = { at: "2026-12-20T08:00:00.000Z", by: "أولى", status: "new" as const };
+    const edit = { at: "2026-12-21T08:00:00.000Z", by: "ثانية", edit: true };
+    expect(lastChange({ history: [entry] })).toBeUndefined();
+    expect(lastChange({ history: [entry, edit] })?.by).toBe("ثانية");
+    expect(lastChange({ history: [edit], importKey: "k" })?.by).toBe("ثانية");
+  });
+  it("an old record that has nobody who entered it stays so", () => {
+    expect(checkSehhaInput({ ...base, enteredBy: "" }, today).ok).toBe(false);
+    const r = checkSehhaInput({ ...base, enteredBy: "" }, today, true);
+    expect(r.ok && r.value.enteredBy).toBe("");
   });
 });
