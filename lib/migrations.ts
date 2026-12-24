@@ -274,7 +274,7 @@ function rosterTitle(id: string, [cls, spec, female]: [Classification, Specializ
   return { titleEn: `${en} – ${sp.en}`, titleAr: `${ar} ${sp.ar}` };
 }
 
-export const DATA_VERSION = 14;
+export const DATA_VERSION = 15;
 
 export function migrate(db: Database & { dataVersion?: number }): Database {
   const version = db.dataVersion ?? 0;
@@ -293,6 +293,7 @@ export function migrate(db: Database & { dataVersion?: number }): Database {
   if (version < 12) applyProfileUpdates(db, DOCTOR_PROFILES_V12);
   if (version < 13) migrateV13(db);
   if (version < 14) migrateV14(db);
+  if (version < 15) migrateV15(db);
   db.dataVersion = DATA_VERSION;
   return db;
 }
@@ -544,4 +545,46 @@ function migrateV14(db: Database): void {
       { id: "medical-guides", nameAr: "الأدلة الطبية", nameEn: "Medical Guides", icon: "medical" },
     ];
   }
+}
+
+/**
+ * v15 — each doctor's name as the clinic system writes it (its reports, 2026), so the dashboards
+ * find every doctor whatever the spelling. Branch endings («- Khamis») are ignored when matching.
+ */
+const PMS_NAMES_V15: Record<string, string> = {
+  "waleed-saeed-asiri": "Dr. Waleed Saeed Asiri",
+  "ghadeer-saleh-al-wadaei": "Dr. Ghadeer Saleh Al-Wadaei",
+  "nadaa-alamoudi": "Dr.Nada Alamoudi",
+  "malek-abo-zeed": "Dr. Malek abazeed",
+  "ola-daoud": "Dr. Ola Daoud",
+  "abdulmajeed-al-shahrani": "Dr. Abdulmajeed Al-Shahrani",
+  "amal-alzaydani": "Dr.Amal Ahmed",
+  "amel-shaiban": "Dr.Amel Shaiban",
+  "raed-abdullah-al-manea": "Dr. Raed Abdullah Al-Manea",
+  "abdulaziz-abu-melha": "Prof. Abdulaziz Abu Melha",
+  "abdullah-awn": "Dr. Abdullah Awn",
+  "ali-alqahtani": "Dr.Ali Alqahtani",
+  "manea-musa-al-ahmari": "Prof. Manea Al-Ahmari\nDr. Manea Musa Al-Ahmari",
+  "mansour-alamri": "Dr. Mansour Alamri",
+  "rawan-saddah": "Dr. Rawan saddah",
+  "abdulmajeed-alqahtani": "Dr. Abdulmajeed Alqahtani",
+  "lujain-alasiri": "Dr. Lujain Alasiri",
+  "mohammed-thamer-alqahtani": "Dr. Mohammed Thamer Alqahtani",
+  "mohammed-alsharif": "Dr. Mohammed Alsharif",
+  "saad-sabrah": "Dr. Saad Sabrah",
+  "nasser-alshehri": "Dr. Nasser Alshehri",
+  "waleed-alhogban": "Dr. Waleed Alhogban",
+  "nahar-abdullah-alqahtani": "Dr.Nahar Abdullah Alqahtani",
+  "mohammed-alamri": "Dr.Mohammed Alamri",
+  "abdulellah-alamodi": "Dr.Abdulellah Alamodi",
+  "atheer-al-ghanem": "Dr.Atheer Al Ghanem",
+  "ibrahim-alshahrani": "Prof. Ibrahim AlShahrani",
+  "nasser-mesfer-al-ahmari": "Prof. Nasser Al-Ahmari",
+};
+
+/** Only where none was written in the control panel. */
+function migrateV15(db: Database): void {
+  db.doctors = db.doctors.map((doctor) =>
+    PMS_NAMES_V15[doctor.id] && !doctor.pmsNames?.trim() ? { ...doctor, pmsNames: PMS_NAMES_V15[doctor.id] } : doctor
+  );
 }
