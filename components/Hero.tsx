@@ -50,11 +50,11 @@ export function Hero({
 
         <div className="container-x relative grid items-center gap-12 py-16 sm:py-20 lg:grid-cols-2 lg:gap-16 lg:py-24">
           <div className="animate-fade-up text-center opacity-0 lg:text-start">
-            <span className="inline-flex items-center gap-2 rounded-full bg-primary-100 px-4 py-1.5 text-sm font-bold text-primary-800">
-              <ShieldCheck className="h-4 w-4" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-100 px-3 py-1.5 text-[11px] font-bold text-primary-800 sm:gap-2 sm:px-4 sm:text-sm">
+              <ShieldCheck className="h-3.5 w-3.5 flex-shrink-0 sm:h-4 sm:w-4" />
               {dict.hero.eyebrow}
             </span>
-            <h1 className="mt-6 text-5xl font-extrabold leading-[1.15] tracking-tight text-ink-950 sm:text-6xl lg:text-7xl">
+            <h1 className="mt-6 text-4xl font-extrabold leading-[1.15] tracking-tight text-ink-950 sm:text-6xl lg:text-7xl">
               {dict.hero.title}
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-ink-600 sm:text-xl lg:mx-0">
@@ -76,8 +76,7 @@ export function Hero({
           </div>
 
           {/* Photo frame: the second column, so it sits on the left in
-              Arabic (RTL) and on the right in English. Layered brand cards
-              (beige, cyan) give it depth. It shows the branch photo and the
+              Arabic (RTL) and on the right in English. It shows the branch photo and the
               offers chosen for the home page, in turn; a small card carries
               the tooth mark and a key number. */}
           <div
@@ -85,14 +84,6 @@ export function Hero({
             style={{ animationDelay: "150ms" }}
           >
             <div className="relative">
-              <div
-                className="absolute inset-0 -rotate-6 scale-[0.96] rounded-[2.25rem] bg-sand-300/70 rtl:rotate-6"
-                aria-hidden="true"
-              />
-              <div
-                className="absolute inset-0 rotate-3 scale-[0.98] rounded-[2.25rem] bg-primary-200/80 rtl:-rotate-3"
-                aria-hidden="true"
-              />
               <HeroSlides
                 slides={slides}
                 branchNames={branchNames}
@@ -100,7 +91,8 @@ export function Hero({
                 labels={{ viewOffer: dict.offers.viewOffer, save: dict.offers.save, slide: locale === "ar" ? "الشريحة" : "Slide" }}
               />
 
-              <div className="absolute -start-4 top-10 flex items-center gap-3 rounded-2xl bg-white/95 p-3 pe-5 shadow-soft backdrop-blur sm:-start-8 lg:-start-12">
+              {/* Under the offers, so it covers nothing of them. */}
+              <div className="relative mx-auto mt-6 flex w-fit items-center gap-3 rounded-2xl bg-white/95 p-3 pe-5 shadow-soft backdrop-blur">
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-ink-900">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/brand/dentera-mark.svg" alt="" className="h-7 w-auto" />
