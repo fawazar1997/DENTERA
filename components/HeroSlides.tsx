@@ -136,12 +136,12 @@ export function HeroSlides({
       {(offer || count > 1) && (
         <div className="relative mt-7 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {offer?.kind === "offer" && (
-            // "Offer details": a white pill with a light sweeping across it, and the arrow in a
-            // navy disc that turns teal and nudges forward on hover.
+            // "Offer details": a small white card like the patients number's, with a light sweeping
+            // across it, and the arrow in a navy square that turns teal and nudges forward on hover.
             <Link
               href={localePath(locale, `/offers/${offer.id}`)}
               aria-label={`${labels.viewOffer}: ${offer.title}`}
-              className={`group relative isolate inline-flex items-center gap-3 overflow-hidden rounded-full bg-white py-1.5 pe-1.5 ps-5 text-[0.95rem] font-extrabold text-ink-950 shadow-soft ring-1 ring-ink-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-xl ${onOffer ? "" : "invisible"}`}
+              className={`group relative isolate inline-flex items-center gap-2.5 overflow-hidden rounded-xl bg-white p-1.5 ps-3.5 text-[13px] font-extrabold text-ink-950 shadow-soft transition duration-300 hover:-translate-y-0.5 hover:shadow-xl ${onOffer ? "" : "invisible"}`}
             >
               <span
                 className="pointer-events-none absolute inset-y-0 left-0 -z-10 w-1/3 bg-gradient-to-r from-transparent via-primary-200/80 to-transparent motion-safe:animate-shine"
@@ -149,10 +149,10 @@ export function HeroSlides({
               />
               <span className="flex flex-col leading-tight">
                 {labels.viewOffer}
-                <span className="mt-0.5 h-0.5 w-6 rounded-full bg-gradient-to-r from-primary-400 to-accent-400 transition-all duration-300 group-hover:w-full" />
+                <span className="mt-0.5 h-0.5 w-5 rounded-full bg-gradient-to-r from-primary-400 to-accent-400 transition-all duration-300 group-hover:w-full" />
               </span>
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink-950 text-primary-300 shadow-md ring-4 ring-primary-200/60 transition duration-300 group-hover:bg-primary-500 group-hover:text-white">
-                <Forward className="h-[1.1rem] w-[1.1rem] transition duration-300 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink-950 text-primary-300 transition duration-300 group-hover:bg-primary-500 group-hover:text-white">
+                <Forward className="h-4 w-4 transition duration-300 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
               </span>
             </Link>
           )}
