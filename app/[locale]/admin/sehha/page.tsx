@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, FileSpreadsheet, Link2, Shie
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { requireAdminPage } from "@/lib/adminSession";
 import { getDoctors, getSettings } from "@/lib/db";
-import { branchOfTab, readSehha, sehhaBranch, type SehhaTab } from "@/lib/sehha";
+import { branchOfTab, readSehha, sehhaBranch, sehhaDoctors, type SehhaTab } from "@/lib/sehha";
 import { sehhaText } from "@/lib/sehhaText";
 import { deleteImportedSehhaAction, generateSehhaKeyAction, importSehhaAction, setSehhaOldAction } from "@/lib/sehhaActions";
 import { supervisorText } from "@/lib/supervisorText";
@@ -23,7 +23,7 @@ export default async function SehhaAdminPage({ params, searchParams }: { params:
   const t = sehhaText(locale);
   const st = supervisorText(locale);
   const [{ requests }, doctors, settings] = await Promise.all([readSehha(), getDoctors().catch(() => []), getSettings()]);
-  const names = doctors.filter((d) => d.active).map((d) => (ar ? d.nameAr : d.nameEn)).sort((a, b) => a.localeCompare(b, ar ? "ar" : "en"));
+  const names = sehhaDoctors(doctors, locale);
   const h = headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");

@@ -78,6 +78,15 @@ export type SehhaRequest = {
   approx?: { entryDate?: true; leave?: true };
 };
 
+/** The doctors to choose from, by name: everyone in the coordination directory (also those hidden on
+ * the website) and everyone on the website; only a doctor taken off both is left out. */
+export function sehhaDoctors(doctors: { nameAr: string; nameEn: string; active: boolean; showInDirectory?: boolean }[], locale: "ar" | "en"): string[] {
+  return doctors
+    .filter((d) => d.active || d.showInDirectory !== false)
+    .map((d) => (locale === "ar" ? d.nameAr : d.nameEn))
+    .sort((a, b) => a.localeCompare(b, locale));
+}
+
 /** How far back the staff link shows requests (the supervisor and the control panel see all). */
 export const STAFF_DAYS = 30;
 

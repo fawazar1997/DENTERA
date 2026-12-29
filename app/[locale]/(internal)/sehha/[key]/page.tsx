@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Lock, MapPin } from "lucide-react";
 import { isLocale, defaultLocale, type Locale, localePath } from "@/lib/i18n";
 import { getDoctors, getSettings } from "@/lib/db";
-import { branchOfTab, readSehha, sehhaBranch, sehhaRole, SEHHA_BRANCHES, STAFF_DAYS } from "@/lib/sehha";
+import { branchOfTab, readSehha, sehhaBranch, sehhaDoctors, sehhaRole, SEHHA_BRANCHES, STAFF_DAYS } from "@/lib/sehha";
 import { sehhaText } from "@/lib/sehhaText";
 import { supervisorText } from "@/lib/supervisorText";
 import { SehhaBoard } from "@/components/sehha/SehhaBoard";
@@ -42,7 +42,7 @@ export default async function SehhaPage({ params, searchParams }: { params: { lo
   const old = (role === "supervisor" ? settings.sehhaOldForSupervisor : settings.sehhaOldForStaff) === true;
   const current = old ? requests : requests.filter((r) => r.status !== "archived");
   const shown = role === "staff" && !old ? current.filter((r) => Date.parse(r.createdAt) >= since) : current;
-  const names = doctors.filter((d) => d.active).map((d) => (ar ? d.nameAr : d.nameEn)).sort((a, b) => a.localeCompare(b, ar ? "ar" : "en"));
+  const names = sehhaDoctors(doctors, locale);
   const branch = sehhaBranch(searchParams.branch);
   const page = `/sehha/${params.key}`;
   const other = ar ? "en" : "ar";

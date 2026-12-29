@@ -11,6 +11,13 @@ export const bareName = (name: string) =>
     .replace(/^(?:(?:ا\s*\.\s*د|د|dr|prof)\s*[./]\s*|(?:دكتوره?|dr|prof)\s+)+/i, "")
     .trim();
 
+/** Whether a typed name (bare) finds a doctor: every word, spaces aside («عبد العزيز» = «عبدالعزيز»). */
+export function matchesDoctor(doctor: string, q: string): boolean {
+  const name = bareName(doctor);
+  const joined = name.replace(/\s/g, "");
+  return q.split(" ").every((word) => name.includes(word)) || joined.includes(q.replace(/\s/g, ""));
+}
+
 /**
  * The treating doctor, from the clinic's list: opens on tap, narrows as one types. A name that
  * isn't on the list is only taken when chosen as such, so a half-typed one is never saved.
@@ -23,11 +30,11 @@ export function DoctorPicker({ value, onChange, doctors, t }: { value: string; o
   const [at, setAt] = useState(0);
 
   const q = bareName(query);
-  const found = doctors.filter((d) => q.split(" ").every((word) => bareName(d).includes(word)));
+  const found = doctors.filter((d) => matchesDoctor(d, q));
   const typed = query.replace(/\s+/g, " ").trim();
   const options = [
     ...found.map((name) => ({ name, extra: false })),
-    ...(typed.length >= 2 && !doctors.some((d) => bareName(d) === q) ? [{ name: typed, extra: true }] : []),
+    ...(typed.length >= 2 && !doctors.some((d) => bareName(d).replace(/\s/g, "") === q.replace(/\s/g, "")) ? [{ name: typed, extra: true }] : []),
   ];
 
   useEffect(() => {
