@@ -20,7 +20,8 @@ test("imaging main flow", async ({ page }) => {
 
   await page.locator("main").getByRole("button", { name: "زيارة جديدة" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: "حفظ" }).click();
-  await expect(page.getByText("قبل العلاج").first()).toBeVisible();
+  // The visit in the list (its name is also an option of the phone's menu, hidden here).
+  await expect(page.getByRole("button", { name: /^قبل العلاج/ })).toBeVisible();
 
   // Bulk upload: nine photos and two X-rays, sorted automatically.
   await page.getByRole("tab", { name: /الملفات/ }).click();
@@ -75,7 +76,7 @@ test("imaging in English", async ({ page }) => {
 
   await page.locator("main").getByRole("button", { name: "New visit" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Pre-treatment").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Pre-treatment/ })).toBeVisible();
   await page.getByRole("tab", { name: /Slots/ }).click();
   await expect(page.getByText("Frontal smiling")).toBeVisible();
   await page.getByRole("tab", { name: /X-rays/ }).click();
